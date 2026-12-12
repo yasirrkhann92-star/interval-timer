@@ -148,6 +148,23 @@ textarea{resize:vertical;min-height:80px}
 .tdemo .demo-box{aspect-ratio:auto;height:min(26vh,230px)}
 .tnotes{font-size:13px;color:var(--muted);text-align:center;max-width:420px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .timer.hasdemo .tnotes{display:none}
+.thero{display:flex;align-items:center;justify-content:center;gap:16px;width:100%;max-width:470px}
+.tlist{display:none}
+.timer.withlist .thero{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:22px;padding:14px 14px 14px 12px}
+.timer.withlist .ring{width:min(36vw,21vh,170px);flex:none}
+.timer.withlist .ring .num{font-size:min(12vw,7.5vh,62px)}
+.timer.withlist .tlist{display:flex;flex-direction:column;gap:3px;list-style:none;margin:0;padding:0;flex:1;min-width:0;max-height:min(70vw,36vh,300px);overflow:auto;scrollbar-width:none}
+.tlist li{font-size:15px;font-weight:600;color:var(--muted);padding:3px 9px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.tlist li.on{background:var(--ph);color:#0b0d10;font-weight:800}
+.tlist li.nx{color:var(--text);box-shadow:inset 0 0 0 1.5px var(--ph)}
+.timer.withlist.hasdemo .ring{width:min(28vw,15vh,120px)}
+.timer.withlist.hasdemo .ring .num{font-size:min(10vw,5.5vh,46px)}
+.timer.withlist.hasdemo .tlist li{font-size:13px;padding:2px 8px}
+.timer.withlist .exname{font-size:clamp(22px,6.5vw,30px)}
+.howto{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--ph);text-decoration:none;padding:7px 14px;border-radius:99px;background:color-mix(in srgb,var(--ph) 12%,transparent)}
+@media (max-height:760px){ .timer.withlist .tnotes{display:none} }
+.tex{margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+a.demo-btn{text-decoration:none;color:var(--rest)}
 .controls{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:8px}
 .cbtn{width:58px;height:58px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center}
 .cbtn svg{width:24px;height:24px}
@@ -233,7 +250,60 @@ const LIB = {
   "Inchworm":"Hinge forward, walk hands out to plank, walk feet to hands, stand up.",
   "Kettlebell Swings":"Hinge at the hips, swing the bell to chest height by snapping hips forward. Arms are just hooks.",
   "Box Jumps":"Jump onto a sturdy box/step landing softly with both feet. Step down.",
+  "Squat Jacks":"Jump feet wide into a squat, then jump them back together. Stay low the whole time.",
+  "Front Lunge":"Step forward, lower until both knees are ~90°, push back. Alternate legs.",
+  "Squat + Toe Touch":"Squat down, stand up and kick one leg forward to touch your toes with the opposite hand. Alternate.",
+  "V-Up":"Lie flat, then lift legs and torso together to make a V, reaching for your feet. Lower slowly.",
+  "Table Top Crunch":"On your back, knees bent at 90° in the air. Curl shoulders toward knees, lower with control.",
+  "Cross Leg Crunch":"Cross one ankle over the opposite knee and crunch, bringing the opposite elbow toward it. Do the second set on the other side.",
+  "Clap Crunch":"Crunch up and clap your hands under or past your raised knees, then lower.",
+  "Squat to Knee Raise":"Squat down, stand up and drive one knee up to hip height. Alternate knees.",
+  "Lateral Lunge + Floor Touch":"Step wide to one side, sit back into that hip and touch the floor. Push back and switch sides.",
+  "Jumping Jacks + Knee to Elbow":"Do a jumping jack, then bring one knee up to the opposite elbow. Alternate sides.",
+  "Plank Jacks":"In a high plank, jump feet wide and back together like a jumping jack. Keep hips level.",
+  "Burpee":"Squat, hands down, jump feet back to plank, jump feet in, jump up with arms overhead.",
+  "Pop Squat":"Jump feet wide into a low squat and touch the floor, then jump feet back together. Repeat fast.",
+  "Skater Jumps":"Leap side to side landing on one foot, swinging arms across your body. Stay low.",
+  "In Place Jog":"Jog on the spot, light on the balls of your feet, arms pumping.",
+  "High Knee Claps":"Drive knees up high one at a time and clap your hands under each knee.",
+  "Alt Front Kicks":"Kick one leg straight forward to hip height, then the other. Keep your chest up.",
+  "Side Step Squat":"Step to the side and squat, step back together and stand. Alternate directions.",
+  "Push Up":"Hands under shoulders, body straight. Lower chest to the floor and press back up. Drop to knees if needed.",
+  "Reverse Plank March":"Sit, hands behind you, lift hips into a reverse plank. March knees up one at a time, keep hips high.",
+  "Alt Knee Taps":"Lift one knee and tap it with the opposite hand, then switch. Keep a quick rhythm.",
+  "Alt Punch Jacks":"Jumping jacks while punching one arm forward or up on each jump, alternating arms.",
+  "Jump Lunge":"From a lunge, jump and switch legs mid-air. Land softly into the opposite lunge.",
+  "Lateral Lunge":"Step wide to one side, sit back into that hip with the other leg straight. Push back, alternate.",
+  "Sledgehammer Slams":"Clasp hands and swing them overhead, then slam them down to one side as if swinging a hammer. Alternate sides.",
+  "Crab Toe Touch":"In a crab position (hands behind, hips up), kick one leg up and touch it with the opposite hand. Alternate.",
+  "Reverse Plank":"Sit with legs straight, hands behind you, lift hips into a straight line from shoulders to heels and hold.",
+  "Superman Pull":"Lie face down, arms overhead and lifted. Pull elbows down to your sides, squeezing your back, then reach forward again.",
+  "Elbow Reverse Plank":"Lean back on your forearms, legs straight, and lift your hips into a straight line. Hold.",
+  "Air Squat":"Feet shoulder-width, sit hips back and down below parallel if you can, stand tall. No weight.",
 };
+/* ready-made circuits: 20s work / 10s rest, 2 rounds, 60s between rounds */
+const TEMPLATES = [
+  { id: "t-fullbody",  name: "Full Body Burn",        tag: "Full body", ex: ["Squat Jacks","Butt Kicks","Front Lunge","Squat + Toe Touch","Jumping Jacks","Mountain Climbers"] },
+  { id: "t-abs",       name: "Abs Blast",             tag: "Abs",       ex: ["V-Up","Table Top Crunch","Cross Leg Crunch (Left)","Cross Leg Crunch (Right)","Flutter Kicks","Clap Crunch"] },
+  { id: "t-tabata",    name: "Tabata HIIT",           tag: "HIIT",      ex: ["Jumping Jacks","Squat to Knee Raise","Lateral Lunge + Floor Touch","Jumping Jacks + Knee to Elbow","Plank Jacks"] },
+  { id: "t-cardio",    name: "High Intensity Cardio", tag: "Cardio",    ex: ["Burpee","Pop Squat","Skater Jumps","In Place Jog","Plank Jacks","High Knee Claps"] },
+  { id: "t-fullbodyA", name: "Full Body A",           tag: "Full body", ex: ["Jumping Jacks","Alt Front Kicks","Side Step Squat","Lateral Lunge + Floor Touch","Push Up","Reverse Plank March"] },
+  { id: "t-fullbodyB", name: "Full Body B",           tag: "Full body", ex: ["Alt Knee Taps","Alt Punch Jacks","Jump Lunge","Jumping Jacks","Push Up","Plank Jacks"] },
+  { id: "t-fatburn",   name: "Fat Burning Tabata",    tag: "Fat burn",  ex: ["Jumping Jacks","High Knees","Lateral Lunge","Sledgehammer Slams","Crab Toe Touch","Reverse Plank"] },
+  { id: "t-fatburn2",  name: "Full Body Fat Burner",  tag: "Fat burn",  ex: ["Jumping Jacks","High Knee Claps","Push Up","Superman Pull","Elbow Reverse Plank","Air Squat"] },
+];
+const tip = n => LIB[n] || LIB[String(n).replace(/\s*\((left|right)\)$/i, "")] || "";
+function fromTemplate(t){
+  return { id: uid(), name: t.name, same: true, work: 20, rest: 10, rounds: 2, roundRest: 60, warmup: 0, cooldown: 0,
+    exercises: t.ex.map(n => ({ id: uid(), name: n, work: 20, rest: 10, notes: tip(n), demo: null })), created: Date.now(), updated: Date.now() };
+}
+/* "How to" demo link: your own link if you added one, else a YouTube search for that exercise */
+function howtoURL(e){
+  if (e && e.demo && e.demo.type === "url" && e.demo.url) return e.demo.url;
+  const n = String((e && e.name) || "").replace(/\s*\((left|right)\)$/i, "").trim();
+  return "https://www.youtube.com/results?search_query=" + encodeURIComponent(`how to do ${n || "bodyweight"} exercise`);
+}
+
 
 /* ---------- utils ---------- */
 const $ = (s, el=document) => el.querySelector(s);
@@ -479,7 +549,18 @@ function renderHome(){
       </div>
       <button class="play" data-start="${w.id}" aria-label="Start">${I.play}</button>
     </div>`).join("") : `<div class="empty">No workouts yet.<br><br><button class="btn primary" data-a="new">${I.plus} Create workout</button></div>`}
-  ${data.workouts.length ? `<button class="btn block" data-a="new" style="margin-top:6px">${I.plus} New workout</button>` : ""}`;
+  ${data.workouts.length ? `<button class="btn block" data-a="new" style="margin-top:6px">${I.plus} New workout</button>` : ""}
+  <div class="label">Templates</div>
+  <div class="small muted" style="margin:-4px 4px 12px">20s work · 10s rest · 2 rounds · 60s between rounds. Tap one to customise and save it, or ▶ to start right away.</div>
+  ${TEMPLATES.map(t => { const w = fromTemplate(t); return `
+    <div class="card wk" data-tpl="${t.id}">
+      <div class="meta">
+        <div class="name">${esc(t.name)}</div>
+        <div class="small muted tex">${t.ex.map(esc).join(" · ")}</div>
+        <div class="chips"><span class="chip">${t.tag}</span><span class="chip">${t.ex.length} exercises</span><span class="chip">${fmt(totalTime(w))}</span></div>
+      </div>
+      <button class="play" data-tstart="${t.id}" aria-label="Start ${esc(t.name)}">${I.play}</button>
+    </div>`; }).join("")}`;
 }
 app.addEventListener("click", e => {
   if (view !== "home") return;
@@ -487,13 +568,17 @@ app.addEventListener("click", e => {
   if (q){ const k = q.dataset.q, d = +q.dataset.d; data.quick[k] = clamp(data.quick[k] + d, k === "rest" ? 0 : (k === "rounds" ? 1 : 5), k === "rounds" ? 99 : 3600); save(); renderHome(); return; }
   const s = e.target.closest("[data-start]");
   if (s){ e.stopPropagation(); const w = data.workouts.find(x => x.id === s.dataset.start); if (w) startTimer(w); return; }
+  const ts = e.target.closest("[data-tstart]");
+  if (ts){ e.stopPropagation(); const t = TEMPLATES.find(x => x.id === ts.dataset.tstart); if (t) startTimer(Object.assign(fromTemplate(t), { id: t.id })); return; }
+  const tp = e.target.closest("[data-tpl]");
+  if (tp){ const t = TEMPLATES.find(x => x.id === tp.dataset.tpl); editing = Object.assign(fromTemplate(t), { isNew: true }); go("edit"); return; }
   const o = e.target.closest("[data-open]");
   if (o){ editing = clone(data.workouts.find(x => x.id === o.dataset.open)); go("edit"); return; }
   const a = e.target.closest("[data-a]"); if (!a) return;
   if (a.dataset.a === "new"){ editing = { id: uid(), name: "", same: true, work: 20, rest: 10, rounds: 2, roundRest: 60, warmup: 0, cooldown: 0, exercises: [newEx(), newEx(), newEx(), newEx(), newEx()], created: Date.now(), isNew: true }; go("edit"); }
   if (a.dataset.a === "quick"){ const q = data.quick; startTimer({ id: "quick", name: "Quick timer", same: true, work: q.work, rest: q.rest, rounds: q.rounds, roundRest: 0, warmup: 0, cooldown: 0, exercises: [{ id: "q", name: "Work", work: q.work, rest: q.rest, demo: null, notes: "" }] }); }
 });
-function newEx(name=""){ return { id: uid(), name, work: editing ? editing.work : 20, rest: editing ? editing.rest : 10, notes: LIB[name] || "", demo: null }; }
+function newEx(name=""){ return { id: uid(), name, work: editing ? editing.work : 20, rest: editing ? editing.rest : 10, notes: tip(name), demo: null }; }
 
 /* ----- editor ----- */
 function stepper(key, val, step, min, max, unit="s", attrs=""){
@@ -552,6 +637,7 @@ function exCard(e, i){
       <div class="field" style="margin:0"><span>Work</span>${stepper("x.work", e.work, 5, 1, 3600)}</div>
       <div class="field" style="margin:0"><span>Rest after</span>${stepper("x.rest", e.rest, 5, 0, 3600)}</div></div>`}
     <div class="tools">
+      <a class="demo-btn howto-link" href="${esc(howtoURL(e))}" target="_blank" rel="noopener">▶ How to</a>
       <button class="demo-btn ${e.demo || e.notes ? "has" : ""}" data-x="demo">${I.film} ${e.demo ? "Demo ✓" : e.notes ? "Notes ✓" : "Add demo"}</button>
       <div class="grow"></div>
       <button class="iconbtn" data-x="up" ${i === 0 ? "disabled style=opacity:.3" : ""} aria-label="Move up">${I.up}</button>
@@ -615,7 +701,7 @@ app.addEventListener("input", e => {
   if (view !== "edit") return;
   const t = e.target;
   if (t.dataset.f === "name") editing.name = t.value;
-  if (t.dataset.x === "name"){ const ex = editing.exercises.find(z => z.id === t.closest("[data-ex]").dataset.ex); ex.name = t.value; if (LIB[t.value] && !ex.notes) ex.notes = LIB[t.value]; }
+  if (t.dataset.x === "name"){ const ex = editing.exercises.find(z => z.id === t.closest("[data-ex]").dataset.ex); ex.name = t.value; const hl = $(".howto-link", t.closest("[data-ex]")); if (hl) hl.href = howtoURL(ex); if (tip(t.value) && !ex.notes) ex.notes = tip(t.value); }
   if (t.dataset.k){ const st = t.closest(".stepper"), v = parseInt(t.value, 10);
     if (!isNaN(v)){ const k = st.dataset.step, val = clamp(v, +st.dataset.min, +st.dataset.max);
       if (k.startsWith("x.")) editing.exercises.find(z => z.id === st.closest("[data-ex]").dataset.ex)[k.slice(2)] = val; else editing[k] = val;
@@ -816,9 +902,10 @@ function mountTimer(){
     <div class="pinfo"><span id="tround"></span><span id="tleft"></span></div>
     <div class="main">
       <div class="phase-pill" id="tphase"></div>
-      <div class="ring" id="tring"><svg viewBox="0 0 200 200"><circle class="bgc" cx="100" cy="100" r="92"/><circle class="fg" id="tarc" cx="100" cy="100" r="92" stroke-dasharray="578.05" stroke-dashoffset="0"/></svg><div class="num" id="tnum"></div></div>
+      <div class="thero"><div class="ring" id="tring"><svg viewBox="0 0 200 200"><circle class="bgc" cx="100" cy="100" r="92"/><circle class="fg" id="tarc" cx="100" cy="100" r="92" stroke-dasharray="578.05" stroke-dashoffset="0"/></svg><div class="num" id="tnum"></div></div><ol class="tlist" id="tlist"></ol></div>
       <div class="exname" id="tname"></div>
       <div class="nextup" id="tnext"></div>
+      <a class="howto" id="thowto" target="_blank" rel="noopener">▶ How to do it</a>
       <div class="tdemo" id="tdemowrap"><div class="demo-box" id="tdemo"></div></div>
       <div class="tnotes" id="tnotes"></div>
     </div>
@@ -830,6 +917,8 @@ function mountTimer(){
       <button class="cbtn" data-t="next" aria-label="Next">${I.next}</button>
     </div>`;
   document.body.appendChild(box);
+  box.classList.toggle("withlist", T.w.exercises.length > 1);
+  $("#thowto").addEventListener("click", () => { if (T && !T.paused) setPaused(true); });
   document.body.style.overflow = "hidden";
   box.addEventListener("click", onTimerClick);
 }
@@ -851,6 +940,11 @@ function enter(i, silent){
   $("#tname").textContent = s.type === "work" ? s.label : s.type === "cooldown" ? "Cool-down" : s.next ? s.next.name || "Next exercise" : s.label;
   $("#tnext").innerHTML = s.type === "work" ? (s.next ? `Next: <b>${esc(s.next.name || "exercise")}</b>` : (T.tl.slice(T.i+1).some(x => x.type === "cooldown") ? "Next: <b>Cool-down</b>" : "Last one — finish strong!"))
                         : s.next ? "Up next" : "";
+  const cur = s.type === "work" ? s.idx : (s.next ? T.w.exercises.indexOf(s.next) : -1);
+  $("#tlist").innerHTML = T.w.exercises.map((x, i) => `<li class="${i === cur ? (s.type === "work" ? "on" : "nx") : ""}">${i + 1}. ${esc(x.name || "Exercise")}</li>`).join("");
+  const li = $("#tlist .on, #tlist .nx"); if (li) li.scrollIntoView({ block: "nearest" });
+  const hw = $("#thowto");
+  if (showEx && T.w.id !== "quick" && s.type !== "cooldown"){ hw.href = howtoURL(showEx); hw.style.display = ""; } else hw.style.display = "none";
   const demoEx = showEx && showEx.demo ? showEx : null;
   $("#tdemowrap").style.display = demoEx ? "" : "none";
   el.classList.toggle("hasdemo", !!demoEx);
