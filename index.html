@@ -12,6 +12,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Interval Timer</title>
+<meta name="claude:search" content="A dark-themed interval and circuit workout timer, like a HIIT or Tabata app. Build workouts from exercises with work and rest times, rounds and round rests, attach demo clips and form notes, then run a big countdown ring with beeps and a voice coach. Includes a quick timer, workout history with streaks and settings.">
 <style>
 :root{
   --bg:#0b0d10; --bg2:#12151a; --card:#171b21; --card2:#1e232b; --line:#262c35;
@@ -237,6 +238,15 @@ const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const fmt = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s/60), r = s%60; return m + ":" + String(r).padStart(2,"0"); };
 const fmtLong = s => { s = Math.round(s); if (s < 60) return s + "s"; const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), r = s%60; return (h? h+"h ":"") + (m? m+"m":"") + (r && !h ? " "+r+"s" : ""); };
 const clone = o => JSON.parse(JSON.stringify(o));
+function ask(msg, ok="OK", danger=true){
+  return new Promise(res => {
+    const d = document.createElement("div"); d.className = "sheet-bg"; d.style.zIndex = 95; d.style.alignItems = "center"; d.style.padding = "20px";
+    d.innerHTML = `<div class="sheet" style="border-radius:20px;border:1px solid var(--line);max-width:380px"><h3 style="margin-bottom:18px">${esc(msg)}</h3>
+      <div class="row"><button class="btn grow" data-r="0">Cancel</button><button class="btn grow ${danger ? "danger" : "primary"}" data-r="1">${esc(ok)}</button></div></div>`;
+    d.onclick = e => { const b = e.target.closest("[data-r]"); if (!b && e.target !== d) return; d.remove(); res(!!(b && b.dataset.r === "1")); };
+    document.body.appendChild(d);
+  });
+}
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
 
 /* ---------- storage ---------- */
@@ -517,7 +527,7 @@ app.addEventListener("click", e => {
   if (a === "save"){ if (saveEditing()) { toast("Saved"); go("home"); } }
   if (a === "start"){ if (saveEditing()) { const w = data.workouts.find(z => z.id === editing.id); go("home"); startTimer(w); } }
   if (a === "dup"){ const c = clone(editing); c.id = uid(); c.name = (c.name || "Workout") + " copy"; delete c.isNew; data.workouts.push(c); save(); toast("Duplicated"); editing = null; go("home"); }
-  if (a === "del"){ if (confirm(`Delete "${editing.name || "this workout"}"?`)){ data.workouts = data.workouts.filter(z => z.id !== editing.id); save(); editing = null; go("home"); } }
+  if (a === "del"){ ask(`Delete "${editing.name || "this workout"}"?`, "Delete").then(y => { if (y){ data.workouts = data.workouts.filter(z => z.id !== editing.id); save(); editing = null; go("home"); } }); }
 });
 app.addEventListener("input", e => {
   if (view !== "edit") return;
@@ -602,7 +612,7 @@ function renderHistory(){
       <div class="small muted">${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · ${fmtLong(x.duration)}${x.completed ? "" : " · stopped early"}</div></div></div>`; }).join("")
   : `<div class="empty">Finished workouts show up here.</div>`}`;
   app.onclick = null;
-  const c = $("[data-h=clear]"); if (c) c.onclick = () => { if (confirm("Clear all history?")) { data.history = []; save(); renderHistory(); } };
+  const c = $("[data-h=clear]"); if (c) c.onclick = () => ask("Clear all history?", "Clear").then(y => { if (y) { data.history = []; save(); renderHistory(); } });
 }
 
 /* ----- settings ----- */
@@ -796,7 +806,7 @@ function onTimerClick(e){
   if (a === "mute"){ data.settings.sound = !data.settings.sound; data.settings.voice = data.settings.sound; save(); b.innerHTML = data.settings.sound ? I.sound : I.mute; if (!data.settings.sound) speechSynthesis && speechSynthesis.cancel(); }
   if (a === "stop"){
     const wasPaused = T.paused; setPaused(true);
-    if (confirm("End workout?")) finish(false); else if (!wasPaused) setPaused(false);
+    ask("End workout?", "End").then(y => { if (!T) return; if (y) finish(false); else if (!wasPaused) setPaused(false); });
   }
 }
 function finish(completed){
@@ -826,7 +836,7 @@ function closeTimer(){
   if (history.state && history.state.timer) history.back();
   render();
 }
-window.addEventListener("popstate", () => { if (T){ setPaused(true); if (confirm("End workout?")) finish(false); else { history.pushState({ timer: 1 }, ""); } } else { const el = $("#timer"); if (el){ el.remove(); document.body.style.overflow = ""; render(); } } });
+window.addEventListener("popstate", () => { if (T){ setPaused(true); history.pushState({ timer: 1 }, ""); ask("End workout?", "End").then(y => { if (y && T) finish(false); }); } else { const el = $("#timer"); if (el){ el.remove(); document.body.style.overflow = ""; render(); } } });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && T){ if (!T.paused) keepAwake(true); tick(); } });
 window.addEventListener("keydown", e => { if (!T) return; if (e.code === "Space"){ e.preventDefault(); setPaused(!T.paused); } if (e.code === "ArrowRight") onTimerClick({ target: $("[data-t=next]") }); if (e.code === "ArrowLeft") onTimerClick({ target: $("[data-t=prev]") }); });
 
