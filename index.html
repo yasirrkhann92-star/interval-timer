@@ -173,7 +173,9 @@ a.demo-btn{text-decoration:none;color:var(--rest)}
 .cbtn.txt{font-weight:800;font-size:14px}
 .done{text-align:center}
 .done .big{font-size:56px;margin:0}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:20px 0}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:20px 0}
+.stats .kc b,.streak .kc b{color:var(--warm)}
+.estnote{font-size:12px;color:var(--dim);margin:-10px 0 16px}
 .stats div{background:var(--card);border-radius:14px;padding:12px}
 .stats b{display:block;font-size:22px}
 .toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 90px);transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:90;font-size:14px;animation:fade .2s}
@@ -181,7 +183,8 @@ a.demo-btn{text-decoration:none;color:var(--rest)}
 .hrow{display:flex;align-items:center;gap:12px}
 .hrow .dot{width:10px;height:10px;border-radius:50%;background:var(--work);flex:none}
 .hrow .dot.part{background:var(--warm)}
-.streak{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.streak{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:8px}
+.hk{text-align:right;flex:none}.hk b{display:block;font-size:18px;color:var(--warm);line-height:1.1}.hk span{font-size:11px;color:var(--muted)}
 .streak div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
 .streak b{display:block;font-size:24px;font-weight:800}
 .streak span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
@@ -327,7 +330,7 @@ function toast(msg){ const t=document.createElement("div"); t.className="toast";
 
 /* ---------- storage ---------- */
 const KEY = "intervals.v1";
-const DEFAULT_SETTINGS = { sound:true, voice:true, vibrate:true, keepAwake:true, countdown:3, halfway:false, volume:0.8, voiceRate:1.05, voicePitch:1.1, prep:5, coach:"minimal", announceNext:true, voiceURI:"", voiceCount:5 };
+const DEFAULT_SETTINGS = { sound:true, voice:true, vibrate:true, keepAwake:true, countdown:3, halfway:false, volume:0.8, voiceRate:1.05, voicePitch:1.1, prep:5, coach:"minimal", announceNext:true, weightKg:0, unit:"kg", voiceURI:"", voiceCount:5 };
 function sampleWorkout(){
   const names = ["Jumping Jacks","Squats","Push-ups","Mountain Climbers","Plank"];
   return {
@@ -389,6 +392,20 @@ async function renderDemo(box, demo, opts={}){
   if (/\.(gif|png|jpe?g|webp|avif|svg)(\?|#|$)/i.test(u)){ box.innerHTML = `<img src="${esc(u)}" alt="">`; return; }
   box.innerHTML = `<div class="ph">This link can't play inside the app.<br><a href="${esc(u)}" target="_blank" rel="noopener">Open demo ↗</a></div>`;
 }
+
+/* ---------- calories (MET estimate: kcal = MET × kg × hours) ---------- */
+function exMET(name){
+  const n = String(name || "").toLowerCase();
+  if (!n || n === "work") return 7;                                  // quick timer: unknown, assume hard effort
+  if (/burpee|jump|skater|high knee|pop squat|mountain|squat jack|plank jack|punch jack|sledge|slam|jacks|butt kick|sprint|rope|tuck|box/.test(n)) return 8;
+  if (/squat|lunge|push|kick|jog|march|knee|crawl|inchworm|step|swing|dip|kettlebell|thruster/.test(n)) return 5;
+  if (/plank|crunch|v-up|flutter|superman|bridge|wall sit|twist|leg raise|dead bug|hollow|sit-?up|toe touch|bicycle/.test(n)) return 3.8;
+  return 5;
+}
+function segMET(sg){ return sg.type === "work" ? exMET(sg.label) : sg.type === "warmup" ? 3.5 : sg.type === "cooldown" ? 2.5 : sg.type === "prep" ? 1.3 : 2.0; }
+const bodyKg = () => data.settings.weightKg > 0 ? data.settings.weightKg : 70;
+const estimateKcal = w => buildTimeline(w).reduce((a, sg) => a + segMET(sg) * bodyKg() * sg.dur / 3600, 0);
+const kcalTxt = k => Math.round(k) + " kcal";
 
 /* ---------- timeline ---------- */
 function exWork(w, e){ return w.same ? w.work : e.work; }
@@ -557,6 +574,7 @@ function renderHome(){
           <span class="chip">${w.rounds} ${w.rounds == 1 ? "round" : "rounds"}</span>
           <span class="chip">${w.same ? `${w.work}s / ${w.rest}s` : "custom times"}</span>
           <span class="chip">${fmt(totalTime(w))}</span>
+          <span class="chip">≈ ${kcalTxt(estimateKcal(w))}</span>
         </div>
       </div>
       <button class="play" data-start="${w.id}" aria-label="Start">${I.play}</button>
@@ -569,7 +587,7 @@ function renderHome(){
       <div class="meta">
         <div class="name">${esc(t.name)}</div>
         <div class="small muted tex">${t.ex.map(esc).join(" · ")}</div>
-        <div class="chips"><span class="chip">${t.tag}</span><span class="chip">${t.ex.length} exercises</span><span class="chip">${fmt(totalTime(w))}</span></div>
+        <div class="chips"><span class="chip">${t.tag}</span><span class="chip">${t.ex.length} exercises</span><span class="chip">${fmt(totalTime(w))}</span><span class="chip">≈ ${kcalTxt(estimateKcal(w))}</span></div>
       </div>
       <button class="play" data-tstart="${t.id}" aria-label="Start ${esc(t.name)}">${I.play}</button>
     </div>`; }).join("")}`;
@@ -636,7 +654,7 @@ function renderEdit(){
   <div class="card" id="preview">${previewHTML(editing)}</div>
 
   <div class="summary">
-    <div class="grow"><div class="small muted">Total</div><div class="tt" id="total">${fmt(totalTime(w))}</div></div>
+    <div class="grow"><div class="small muted">Total</div><div class="tt" id="total">${fmt(totalTime(w))}</div><div class="small" id="kest" style="color:var(--warm)">≈ ${kcalTxt(estimateKcal(w))}</div></div>
     <button class="btn" data-e="save">Save</button>
     <button class="btn primary" data-e="start">${I.play} Start</button>
   </div>`;
@@ -658,7 +676,7 @@ function exCard(e, i){
       <button class="iconbtn" data-x="rm" aria-label="Remove" style="color:var(--danger)">${I.trash}</button>
     </div></div>`;
 }
-function updateTotal(){ const t = $("#total"); if (t) t.textContent = fmt(totalTime(editing)); const pv = $("#preview"); if (pv) pv.innerHTML = previewHTML(editing); }
+function updateTotal(){ const t = $("#total"); if (t) t.textContent = fmt(totalTime(editing)); const k = $("#kest"); if (k) k.textContent = "≈ " + kcalTxt(estimateKcal(editing)); const pv = $("#preview"); if (pv) pv.innerHTML = previewHTML(editing); }
 function previewHTML(w){
   const tl = buildTimeline(w); if (!tl.length) return `<div class="muted small">Add an exercise to see the plan.</div>`;
   const chip = x => `<span class="pc ${x.type}">${esc(x.type === "work" ? (x.label || "Exercise") : x.label)} <b>${fmt(x.dur)}</b></span>`;
@@ -783,13 +801,15 @@ function renderHistory(){
   app.innerHTML = `<div class="top"><h1>History</h1>${h.length ? `<button class="btn sm danger" data-h="clear">Clear</button>` : ""}</div>
   <div class="streak">
     <div><b>${streak}</b><span>Day streak</span></div>
-    <div><b>${week.length}</b><span>This week</span></div>
-    <div><b>${fmtLong(week.reduce((a, x) => a + x.duration, 0)) || "0s"}</b><span>Week time</span></div>
+    <div><b>${week.length}</b><span>Workouts this week</span></div>
+    <div><b>${fmtLong(week.reduce((a, x) => a + x.duration, 0)) || "0s"}</b><span>Time this week</span></div>
+    <div class="kc"><b>${Math.round(week.reduce((a, x) => a + (x.kcal || 0), 0))}</b><span>kcal this week</span></div>
   </div>
+  <div class="small dim" style="margin:0 4px 8px">All time: ${h.length} workouts · ${Math.round(h.reduce((a, x) => a + (x.kcal || 0), 0))} kcal${data.settings.weightKg > 0 ? "" : " · set your weight in Settings for accurate calories"}</div>
   ${h.length ? h.map(x => { const d = new Date(x.at), ds = d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
     const hdr = ds !== lastDay ? `<div class="hist-day">${ds}</div>` : ""; lastDay = ds;
     return hdr + `<div class="card hrow"><span class="dot ${x.completed ? "" : "part"}"></span><div class="grow"><div style="font-weight:700">${esc(x.name)}</div>
-      <div class="small muted">${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · ${fmtLong(x.duration)}${x.completed ? "" : " · stopped early"}</div></div></div>`; }).join("")
+      <div class="small muted">${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · ${fmtLong(x.duration)}${x.completed ? "" : " · stopped early"}</div></div>${x.kcal != null ? `<div class="hk"><b>${x.kcal}</b><span>kcal</span></div>` : ""}</div>`; }).join("")
   : `<div class="empty">Finished workouts show up here.</div>`}`;
   app.onclick = null;
   const c = $("[data-h=clear]"); if (c) c.onclick = () => ask("Clear all history?", "Clear").then(y => { if (y) { data.history = []; save(); renderHistory(); } });
@@ -800,6 +820,13 @@ function renderSettings(){
   const s = data.settings;
   const sw = (k, t, d) => `<div class="switch"><div><div class="t">${t}</div>${d ? `<div class="small muted">${d}</div>` : ""}</div><label class="tg"><input type="checkbox" data-set="${k}" ${s[k] ? "checked" : ""}><i></i></label></div>`;
   app.innerHTML = `<div class="top"><h1>Settings</h1></div>
+  <div class="label">Profile</div>
+  <div class="card">
+    <div class="field" style="margin:0"><span>Body weight (used to estimate calories)</span>
+      <div class="row"><input id="wt" class="grow" inputmode="decimal" placeholder="e.g. ${s.unit === "lb" ? "165" : "75"}" value="${s.weightKg > 0 ? (s.unit === "lb" ? Math.round(s.weightKg * 2.20462) : Math.round(s.weightKg * 10) / 10) : ""}">
+      <div class="seg" style="flex:none;width:120px">${["kg","lb"].map(u => `<button data-unit="${u}" class="${s.unit === u ? "on" : ""}">${u}</button>`).join("")}</div></div>
+      <div class="small dim" style="margin:6px 2px 0">Stays on this phone. Without it, calories assume 70 kg.</div></div>
+  </div>
   <div class="label">Sound & cues</div>
   <div class="card">
     ${sw("sound", "Beeps", "Start, rest and countdown tones")}
@@ -857,6 +884,7 @@ function renderSettings(){
     const cd = e.target.closest("[data-cd]"); if (cd){ s.countdown = +cd.dataset.cd; save(); renderSettings(); return; }
     const co = e.target.closest("[data-coach]"); if (co){ s.coach = co.dataset.coach; save(); renderSettings(); audio.unlock(); coachSay(s.coach === "minimal" ? "work" : "finalRound", { ex: "Squats", dur: 20 }); return; }
     const vcb = e.target.closest("[data-vc]"); if (vcb){ s.voiceCount = +vcb.dataset.vc; save(); renderSettings(); return; }
+    const un = e.target.closest("[data-unit]"); if (un){ s.unit = un.dataset.unit; save(); renderSettings(); return; }
     const pr = e.target.closest("[data-prep]"); if (pr){ s.prep = +pr.dataset.prep; save(); renderSettings(); return; }
     const b = e.target.closest("[data-st]"); if (!b) return;
     if (b.dataset.st === "test"){ audio.unlock(); audio.tick(); setTimeout(() => audio.go(), 500);  buzz(80); }
@@ -868,6 +896,7 @@ function renderSettings(){
   };
   $$("[data-set]").forEach(i => i.onchange = () => { s[i.dataset.set] = i.checked; save(); });
   $$("[data-num]").forEach(i => i.oninput = () => { s[i.dataset.num] = +i.value; save(); });
+  $("#wt").onchange = e => { const v = parseFloat(String(e.target.value).replace(",", ".")); s.weightKg = v > 0 ? (s.unit === "lb" ? v / 2.20462 : v) : 0; if (s.weightKg && (s.weightKg < 25 || s.weightKg > 300)) { s.weightKg = 0; toast("That weight looks off — check the unit"); } else if (s.weightKg) toast("Weight saved"); save(); };
   const vsel = $("#vsel"); if (vsel) vsel.onchange = () => { s.voiceURI = vsel.value; save(); voiceDemo(); };
   $("#imp").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -894,7 +923,7 @@ function startTimer(w){
   audio.unlock();
   if ("speechSynthesis" in window && data.settings.voice) { try { speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch {} }
   if (data.settings.prep > 0) tl.unshift({ type: "prep", label: "Get ready", dur: data.settings.prep, next: tl[0].ex || tl[0].next, prep: true });
-  T = { w, tl, i: -1, endAt: 0, remain: 0, paused: false, lastSec: null, startedAt: Date.now(), active: 0, activeFrom: Date.now(), raf: 0, iv: 0, total: tl.reduce((a, s) => a + s.dur, 0) };
+  T = { w, tl, i: -1, endAt: 0, remain: 0, paused: false, lastSec: null, startedAt: Date.now(), active: 0, activeFrom: Date.now(), raf: 0, iv: 0, kcal: 0, lastT: performance.now(), total: tl.reduce((a, s) => a + s.dur, 0) };
   history.pushState({ timer: 1 }, "");
   mountTimer();
   enter(0);
@@ -982,8 +1011,14 @@ function enter(i, silent){
   else if (s.type === "warmup"){ audio.go(); coachSay("warmup", v); }
   else if (s.type === "cooldown"){ audio.rest(); coachSay("cooldown", v); }
 }
+function accrue(){
+  if (!T || T.paused) return;
+  const now = performance.now(), dt = Math.min((now - T.lastT) / 1000, 3600); T.lastT = now;
+  const sg = seg(); if (sg) T.kcal += segMET(sg) * bodyKg() * dt / 3600;
+}
 function tick(){
   if (!T || T.paused) return;
+  accrue();
   let r = remaining();
   // catch up if the tab was asleep
   while (r <= 0 && T){
@@ -1020,9 +1055,10 @@ function draw(){
   $("#tarc").style.strokeDashoffset = 578.05 * (1 - r / s.dur);
   const done = T.tl.slice(0, T.i).reduce((a, x) => a + x.dur, 0) + (s.dur - r);
   $("#tprog").style.width = (100 * done / T.total) + "%";
-  $("#tleft").textContent = fmt(T.total - done) + " left";
+  $("#tleft").textContent = `🔥 ${Math.round(T.kcal)} kcal · ${fmt(T.total - done)} left`;
 }
 function setPaused(p){
+  if (p) accrue(); else if (T) T.lastT = performance.now();
   if (!T || T.paused === p) return;
   if (p){ T.remain = remaining(); T.paused = true; T.active += Date.now() - T.activeFrom; speechSynthesis && speechSynthesis.cancel(); }
   else { T.endAt = performance.now() + T.remain * 1000; T.paused = false; T.activeFrom = Date.now(); audio.unlock(); }
@@ -1032,6 +1068,7 @@ function setPaused(p){
 }
 function onTimerClick(e){
   const b = e.target.closest("[data-t]"); if (!b || !T) return;
+  accrue();
   const a = b.dataset.t;
   audio.unlock();
   if (a === "pause") setPaused(!T.paused);
@@ -1051,11 +1088,12 @@ function onTimerClick(e){
 }
 function finish(completed){
   if (!T) return;
+  accrue();
   const t = T; T = null;
   clearInterval(t.iv); cancelAnimationFrame(t.raf);
   if (!t.paused) t.active += Date.now() - t.activeFrom;
   const dur = Math.round(t.active / 1000);
-  if (dur >= 10) { data.history.push({ id: uid(), wid: t.w.id, name: t.w.name, at: t.startedAt, duration: dur, completed }); save(); }
+  if (dur >= 10) { data.history.push({ id: uid(), wid: t.w.id, name: t.w.name, at: t.startedAt, duration: dur, completed, kcal: Math.round(t.kcal) }); save(); }
   keepAwake(false);
   const el = $("#timer");
   if (!completed){ closeTimer(); return; }
@@ -1064,7 +1102,8 @@ function finish(completed){
   el.style.setProperty("--ph", "var(--work)");
   el.innerHTML = `<div class="main done">
     <p class="big">🎉</p><div class="exname">Workout complete</div><div class="muted">${esc(t.w.name)}</div>
-    <div class="stats"><div><b>${fmt(dur)}</b><span class="small muted">Time</span></div><div><b>${workSegs.length}</b><span class="small muted">Intervals</span></div><div><b>${t.w.rounds}</b><span class="small muted">Rounds</span></div></div>
+    <div class="stats"><div><b>${fmt(dur)}</b><span class="small muted">Time</span></div><div class="kc"><b>${Math.round(t.kcal)}</b><span class="small muted">kcal burned</span></div><div><b>${workSegs.length}</b><span class="small muted">Intervals</span></div><div><b>${t.w.rounds}</b><span class="small muted">Rounds</span></div></div>
+    <div class="estnote">Calories are an estimate${data.settings.weightKg > 0 ? "" : " (based on 70 kg — set your weight in Settings)"}.</div>
     <button class="btn primary block" data-d="close">Done</button>
     <button class="btn block" data-d="again" style="margin-top:10px">${I.play} Go again</button>
   </div>`;
