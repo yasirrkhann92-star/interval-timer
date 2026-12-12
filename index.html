@@ -251,7 +251,7 @@ function toast(msg){ const t=document.createElement("div"); t.className="toast";
 
 /* ---------- storage ---------- */
 const KEY = "intervals.v1";
-const DEFAULT_SETTINGS = { sound:true, voice:true, vibrate:true, keepAwake:true, countdown:3, halfway:false, volume:0.8, voiceRate:1.0, prep:5 };
+const DEFAULT_SETTINGS = { sound:true, voice:true, vibrate:true, keepAwake:true, countdown:3, halfway:false, volume:0.8, voiceRate:1.05, voicePitch:1.1, prep:5, coach:"hype", voiceURI:"", voiceCount:5 };
 function sampleWorkout(){
   const names = ["Jumping Jacks","Squats","Push-ups","Mountain Climbers","Plank"];
   return {
@@ -354,10 +354,72 @@ const audio = {
   half(){ this.tone(1000, 0.08, "sine", 0, 0.6); this.tone(1000, 0.08, "sine", 0.14, 0.6); },
   finish(){ [523,659,784,1047].forEach((f,i) => this.tone(f, 0.3, "triangle", i*0.15, 0.8)); },
 };
-function speak(text){
-  if (!data.settings.voice || !("speechSynthesis" in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = data.settings.voiceRate; u.volume = data.settings.volume; speechSynthesis.speak(u); } catch {}
+/* voice: pick the most natural-sounding voice installed on the device */
+const hasTTS = "speechSynthesis" in window;
+let voices = [];
+function loadVoices(){ if (!hasTTS) return; try { voices = speechSynthesis.getVoices() || []; } catch { voices = []; } }
+if (hasTTS){ loadVoices(); try { speechSynthesis.addEventListener("voiceschanged", () => { loadVoices(); if (view === "settings") renderSettings(); }); } catch {} }
+function voiceScore(v){
+  const n = v.name.toLowerCase(), lang = (navigator.language || "en-US").toLowerCase();
+  let sc = 0;
+  if (!v.lang.toLowerCase().startsWith("en")) sc -= 100;
+  if (v.lang.toLowerCase() === lang) sc += 3;
+  if (/premium/.test(n)) sc += 12;
+  if (/enhanced|neural|natural|online/.test(n)) sc += 9;
+  if (/google/.test(n)) sc += 6;
+  if (/\b(ava|zoe|evan|nathan|noelle|joelle|samantha|allison|tom|aaron|nicky|serena|daniel|karen|moira|aria|jenny|guy)\b/.test(n)) sc += 2;
+  if (/compact|eloquence|grandma|grandpa|bells|boing|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|bad news|good news|albert|fred|junior|ralph|kathy|superstar|wobble|rocko|shelley|reed|sandy|flo/.test(n)) sc -= 20;
+  return sc;
 }
+function englishVoices(){ return voices.filter(v => /^en/i.test(v.lang)).sort((a, b) => voiceScore(b) - voiceScore(a) || a.name.localeCompare(b.name)); }
+function pickVoice(){
+  const s = data.settings;
+  if (s.voiceURI){ const v = voices.find(x => x.voiceURI === s.voiceURI); if (v) return v; }
+  return englishVoices()[0] || null;
+}
+function speak(text, o={}){
+  if (!data.settings.voice || !hasTTS || !text) return;
+  try {
+    if (o.queue !== true) speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text), v = pickVoice();
+    if (v){ u.voice = v; u.lang = v.lang; }
+    const st = COACH[data.settings.coach] || COACH.hype;
+    u.rate = clamp(data.settings.voiceRate * (o.rate || st.rate), 0.5, 2);
+    u.pitch = clamp(data.settings.voicePitch * (o.pitch || 1), 0.5, 2);
+    u.volume = data.settings.volume;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+/* coach styles: what gets said, and how */
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const fill = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
+const COACH = {
+  hype: { rate: 1.08,
+    prep: ["Get ready! First up, {next}.", "Let's get it! First up, {next}.", "Here we go! Starting with {next}."],
+    prepQuick: ["Get ready! Let's get it!"],
+    first: ["Let's go! {ex}!", "{ex}! Let's get it!"],
+    work: ["{ex}! Let's go!", "{ex}! Push it!", "Here we go, {ex}!", "{ex}! Give it everything!", "Time to work! {ex}!", "{ex}! Stay strong!"],
+    workQuick: ["Go! Push it!", "Let's go!", "Work! Give it everything!", "Go go go!"], lastQuick: ["Last round! Empty the tank!", "Final round! All out!"],
+    finalRound: ["Final round! {ex}! Leave nothing behind!", "Last round! {ex}! Let's finish strong!"],
+    lastWork: ["Last one! {ex}! Empty the tank!", "Final exercise! {ex}! All out!"],
+    rest: ["Nice work! Breathe. Next up, {next}.", "Great job! Recover. {next} is next.", "Good! Shake it out. Next, {next}.", "Well done! Next up, {next}."],
+    restQuick: ["Nice work! Breathe.", "Rest. You earned it.", "Good! Recover."],
+    roundRest: ["Round {r} done! Catch your breath. Round {r2} coming up.", "That's round {r}! Great work. Get ready for round {r2}."],
+    halfway: ["Halfway! Keep pushing!", "Halfway there! Stay strong!", "Halfway! Don't stop now!", "Halfway! You've got this!"],
+    finish: ["Workout complete! You crushed it!", "That's it! Amazing work, you crushed it!", "Done! Incredible effort today!"],
+    warmup: ["Warm up time. Get loose."], cooldown: ["Cool down. Great session, breathe it out."] },
+  calm: { rate: 0.95,
+    prep: ["Get ready. First, {next}."], prepQuick: ["Get ready."],
+    first: ["{ex}. {dur} seconds."], work: ["{ex}. {dur} seconds."], workQuick: ["Work."], lastQuick: ["Last round."],
+    finalRound: ["Final round. {ex}."], lastWork: ["Last exercise. {ex}."],
+    rest: ["Rest. Next, {next}."], restQuick: ["Rest."],
+    roundRest: ["Round {r} complete. Rest."], halfway: ["Halfway."],
+    finish: ["Workout complete. Well done."], warmup: ["Warm up."], cooldown: ["Cool down."] },
+  minimal: { rate: 1.0,
+    prep: ["Ready"], prepQuick: ["Ready"], first: ["Go"], work: ["Go"], workQuick: ["Go"], lastQuick: ["Last one. Go"], finalRound: ["Last round. Go"], lastWork: ["Last one. Go"],
+    rest: ["Rest"], restQuick: ["Rest"], roundRest: ["Round rest"], halfway: [""], finish: ["Done"], warmup: ["Warm up"], cooldown: ["Cool down"] },
+};
+function coachSay(key, vars={}, o){ const st = COACH[data.settings.coach] || COACH.hype; const lines = st[key] || []; if (lines.length) speak(fill(pick(lines), vars), o); }
 function buzz(p){ if (data.settings.vibrate && navigator.vibrate) try { navigator.vibrate(p); } catch {} }
 let wakeLock = null;
 async function keepAwake(on){
@@ -623,12 +685,34 @@ function renderSettings(){
   <div class="label">Sound & cues</div>
   <div class="card">
     ${sw("sound", "Beeps", "Start, rest and countdown tones")}
-    ${sw("voice", "Voice coach", "Announces exercise names and what's next")}
+
     ${sw("vibrate", "Vibration", "Buzz on each change (Android)")}
     ${sw("halfway", "Halfway beep", "Double beep at the midpoint of each work interval")}
     <div class="field" style="margin-top:12px"><span>Volume</span><input type="range" class="range" min="0" max="1" step="0.05" value="${s.volume}" data-num="volume"></div>
-    <div class="field"><span>Voice speed</span><input type="range" class="range" min="0.6" max="1.6" step="0.1" value="${s.voiceRate}" data-num="voiceRate"></div>
     <button class="btn sm" data-st="test">${I.sound} Test sound</button>
+  </div>
+  <div class="label">Voice coach</div>
+  <div class="card">
+    ${sw("voice", "Voice coach", "Announces exercises, cheers you on, counts you down")}
+    ${!hasTTS ? `<div class="small" style="color:var(--warm)">This browser doesn't support spoken voice.</div>` : `
+    <div class="field" style="margin-top:12px"><span>Coach style</span>
+      <div class="seg">${[["hype","Hype"],["calm","Calm"],["minimal","Minimal"]].map(([k,l]) => `<button data-coach="${k}" class="${s.coach === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="small dim" style="margin:6px 2px 0">${{hype:"Energetic and motivating: “Final round! Leave nothing behind!”", calm:"Just the facts: “Squats. 20 seconds.”", minimal:"One word: “Go”, “Rest”, “Done”."}[s.coach]}</div></div>
+    <div class="field"><span>Spoken countdown at the end of each interval</span>
+      <div class="seg">${[0,3,5].map(n => `<button data-vc="${n}" class="${s.voiceCount == n ? "on" : ""}">${n ? n + "…1" : "Off"}</button>`).join("")}</div></div>
+    <div class="field"><span>Voice</span>
+      <select id="vsel"><option value="">Auto (best available)${pickVoice() && !s.voiceURI ? " · " + esc(pickVoice().name) : ""}</option>
+      ${englishVoices().map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voiceURI ? "selected" : ""}>${esc(v.name)}${voiceScore(v) >= 9 ? " ★" : ""} (${esc(v.lang)})</option>`).join("")}</select></div>
+    <div class="grid2">
+      <div class="field"><span>Speed</span><input type="range" class="range" min="0.7" max="1.4" step="0.05" value="${s.voiceRate}" data-num="voiceRate"></div>
+      <div class="field"><span>Pitch</span><input type="range" class="range" min="0.7" max="1.4" step="0.05" value="${s.voicePitch}" data-num="voicePitch"></div>
+    </div>
+    <button class="btn sm" data-st="testvoice">${I.sound} Test voice</button>
+    <details class="small muted" style="margin-top:14px"><summary style="cursor:pointer;color:var(--text)">Get a more natural voice</summary>
+      <p>The voice comes from your phone, so installing a better one makes a big difference. ★ marks the higher-quality voices.</p>
+      <p><b style="color:var(--text)">iPhone:</b> Settings → Accessibility → Spoken Content → Voices → English → pick a voice such as Ava, Zoe, Evan or Nathan and download the <i>Premium</i> or <i>Enhanced</i> version. Then come back here and choose it.</p>
+      <p><b style="color:var(--text)">Android:</b> Settings → search “Text-to-speech” → Preferred engine: Speech Services by Google → ⚙ → Install voice data → English → choose a voice.</p>
+    </details>`}
   </div>
   <div class="label">Timer</div>
   <div class="card">
@@ -652,9 +736,12 @@ function renderSettings(){
   app.onclick = e => {
     if (view !== "settings") return;
     const cd = e.target.closest("[data-cd]"); if (cd){ s.countdown = +cd.dataset.cd; save(); renderSettings(); return; }
+    const co = e.target.closest("[data-coach]"); if (co){ s.coach = co.dataset.coach; save(); renderSettings(); audio.unlock(); coachSay(s.coach === "minimal" ? "work" : "finalRound", { ex: "Squats", dur: 20 }); return; }
+    const vcb = e.target.closest("[data-vc]"); if (vcb){ s.voiceCount = +vcb.dataset.vc; save(); renderSettings(); return; }
     const pr = e.target.closest("[data-prep]"); if (pr){ s.prep = +pr.dataset.prep; save(); renderSettings(); return; }
     const b = e.target.closest("[data-st]"); if (!b) return;
-    if (b.dataset.st === "test"){ audio.unlock(); audio.tick(); setTimeout(() => audio.go(), 500); setTimeout(() => speak("Squats. 20 seconds."), 1100); buzz(80); }
+    if (b.dataset.st === "test"){ audio.unlock(); audio.tick(); setTimeout(() => audio.go(), 500);  buzz(80); }
+    if (b.dataset.st === "testvoice"){ audio.unlock(); voiceDemo(); }
     if (b.dataset.st === "export"){
       const blob = new Blob([JSON.stringify({ app: "intervals", v: 1, workouts: data.workouts, settings: data.settings }, null, 2)], { type: "application/json" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `intervals-backup-${new Date().toISOString().slice(0,10)}.json`; a.click();
@@ -662,6 +749,7 @@ function renderSettings(){
   };
   $$("[data-set]").forEach(i => i.onchange = () => { s[i.dataset.set] = i.checked; save(); });
   $$("[data-num]").forEach(i => i.oninput = () => { s[i.dataset.num] = +i.value; save(); });
+  const vsel = $("#vsel"); if (vsel) vsel.onchange = () => { s.voiceURI = vsel.value; save(); voiceDemo(); };
   $("#imp").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.workouts)) throw 0;
@@ -669,6 +757,13 @@ function renderSettings(){
       save(); toast(`Imported ${n} workout${n === 1 ? "" : "s"}`); }
     catch { toast("That file isn't a valid backup"); }
   };
+}
+
+function voiceDemo(){
+  if (!hasTTS || !data.settings.voice) return toast("Turn on Voice coach first");
+  coachSay(data.settings.coach === "minimal" ? "work" : "finalRound", { ex: "Burpees", dur: 20 });
+  const n = data.settings.voiceCount || 0;
+  if (n) for (let i = n; i >= 1; i--) speak(String(i), { queue: true, rate: 1.15, pitch: 1.05 });
 }
 
 /* ---------- timer engine ---------- */
@@ -743,11 +838,22 @@ function enter(i, silent){
   $("#tnotes").textContent = showEx && showEx.notes && T.w.id !== "quick" ? showEx.notes : "";
   if (silent) return;
   // cues
-  if (s.type === "work"){ audio.go(); buzz([120, 60, 120]); speak(T.w.id === "quick" ? "Go" : `${s.label}. ${s.dur} seconds`); }
-  else if (s.type === "rest"){ audio.rest(); buzz(300); speak(s.next && T.w.id !== "quick" ? `Rest. Next, ${s.next.name}` : "Rest"); }
-  else if (s.type === "prep"){ speak(s.next && T.w.id !== "quick" ? `Get ready. First, ${s.next.name}` : "Get ready"); }
-  else if (s.type === "warmup"){ audio.go(); speak("Warm up"); }
-  else if (s.type === "cooldown"){ audio.rest(); speak("Cool down"); }
+  const quick = T.w.id === "quick", R2 = Math.max(1, T.w.rounds|0);
+  const v = { ex: s.label, dur: s.dur, next: s.next ? (s.next.name || "the next exercise") : "", r: s.round, r2: (s.round || 0) + 1 };
+  if (s.type === "work"){
+    audio.go(); buzz([120, 60, 120]);
+    const isLast = !T.tl.slice(T.i + 1).some(x => x.type === "work");
+    const firstWork = !T.tl.slice(0, T.i).some(x => x.type === "work");
+    if (quick) coachSay(isLast && T.i > 1 ? "lastQuick" : "workQuick", v);
+    else if (firstWork) coachSay("first", v);
+    else if (isLast) coachSay("lastWork", v);
+    else if (s.idx === 0 && s.round === R2 && R2 > 1) coachSay("finalRound", v);
+    else coachSay("work", v);
+  }
+  else if (s.type === "rest"){ audio.rest(); buzz(300); coachSay(quick ? "restQuick" : s.roundBreak ? "roundRest" : "rest", v); }
+  else if (s.type === "prep"){ coachSay(quick || !s.next ? "prepQuick" : "prep", v); }
+  else if (s.type === "warmup"){ audio.go(); coachSay("warmup", v); }
+  else if (s.type === "cooldown"){ audio.rest(); coachSay("cooldown", v); }
 }
 function tick(){
   if (!T || T.paused) return;
@@ -763,9 +869,16 @@ function tick(){
   const sec = Math.ceil(r);
   if (sec !== T.lastSec){
     T.lastSec = sec;
-    const cd = data.settings.countdown, s = seg();
-    if (cd && sec <= cd && sec > 0 && s.dur > cd){ audio.tick(); if (sec <= 3) buzz(40); const ring = $("#tring"); ring.classList.remove("pulse"); void ring.offsetWidth; ring.classList.add("pulse"); }
-    if (data.settings.halfway && s.type === "work" && !T.halfDone && s.dur >= 20 && r <= s.dur / 2){ T.halfDone = true; audio.half(); }
+    const st = data.settings, s = seg(), cd = st.countdown;
+    const vc = st.voice && hasTTS ? st.voiceCount : 0;
+    const vEff = Math.min(vc, s.dur - 2), voiceNow = vEff >= 2 && sec <= vEff && sec > 0;
+    if (voiceNow) speak(String(sec), { rate: 1.15, pitch: 1.05 });
+    if (cd && sec <= cd && sec > 0 && s.dur > cd){ if (!voiceNow) audio.tick(); if (sec <= 3) buzz(40); }
+    if ((voiceNow || (cd && sec <= cd && sec > 0 && s.dur > cd))){ const ring = $("#tring"); ring.classList.remove("pulse"); void ring.offsetWidth; ring.classList.add("pulse"); }
+    if (s.type === "work" && !T.halfDone && r <= s.dur / 2 && sec > vc + 2){
+      if (st.halfway && s.dur >= 20){ T.halfDone = true; audio.half(); }
+      if (st.coach === "hype" && s.dur >= 30 && T.w.id !== "quick"){ T.halfDone = true; coachSay("halfway"); }
+    }
   }
 }
 function loop(){
@@ -819,7 +932,7 @@ function finish(completed){
   keepAwake(false);
   const el = $("#timer");
   if (!completed){ closeTimer(); return; }
-  audio.finish(); buzz([200, 100, 200, 100, 400]); speak("Workout complete. Great job!");
+  audio.finish(); buzz([200, 100, 200, 100, 400]); coachSay("finish");
   const workSegs = t.tl.filter(x => x.type === "work");
   el.style.setProperty("--ph", "var(--work)");
   el.innerHTML = `<div class="main done">
