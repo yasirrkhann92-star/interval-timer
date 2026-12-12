@@ -327,7 +327,7 @@ function toast(msg){ const t=document.createElement("div"); t.className="toast";
 
 /* ---------- storage ---------- */
 const KEY = "intervals.v1";
-const DEFAULT_SETTINGS = { sound:true, voice:true, vibrate:true, keepAwake:true, countdown:3, halfway:false, volume:0.8, voiceRate:1.05, voicePitch:1.1, prep:5, coach:"minimal", voiceURI:"", voiceCount:5 };
+const DEFAULT_SETTINGS = { sound:true, voice:true, vibrate:true, keepAwake:true, countdown:3, halfway:false, volume:0.8, voiceRate:1.05, voicePitch:1.1, prep:5, coach:"minimal", announceNext:true, voiceURI:"", voiceCount:5 };
 function sampleWorkout(){
   const names = ["Jumping Jacks","Squats","Push-ups","Mountain Climbers","Plank"];
   return {
@@ -481,7 +481,7 @@ const COACH = {
     finalRound: ["Final round! {ex}! Leave nothing behind!", "Last round! {ex}! Let's finish strong!"],
     lastWork: ["Last one! {ex}! Empty the tank!", "Final exercise! {ex}! All out!"],
     rest: ["Nice work! Breathe. Next up, {next}.", "Great job! Recover. {next} is next.", "Good! Shake it out. Next, {next}.", "Well done! Next up, {next}."],
-    restQuick: ["Nice work! Breathe.", "Rest. You earned it.", "Good! Recover."],
+    restQuick: ["Nice work! Breathe.", "Rest. You earned it.", "Good! Recover."], restPlain: ["Nice work! Rest."], prepPlain: ["Get ready!"],
     roundRest: ["Round {r} done! Catch your breath. Round {r2} coming up.", "That's round {r}! Great work. Get ready for round {r2}."],
     halfway: ["Halfway! Keep pushing!", "Halfway there! Stay strong!", "Halfway! Don't stop now!", "Halfway! You've got this!"],
     finish: ["Workout complete! You crushed it!", "That's it! Amazing work, you crushed it!", "Done! Incredible effort today!"],
@@ -490,12 +490,12 @@ const COACH = {
     prep: ["Get ready. First, {next}."], prepQuick: ["Get ready."],
     first: ["{ex}. {dur} seconds."], work: ["{ex}. {dur} seconds."], workQuick: ["Work."], lastQuick: ["Last round."],
     finalRound: ["Final round. {ex}."], lastWork: ["Last exercise. {ex}."],
-    rest: ["Rest. Next, {next}."], restQuick: ["Rest."],
+    rest: ["Rest. Next, {next}."], restQuick: ["Rest."], restPlain: ["Rest."], prepPlain: ["Get ready."],
     roundRest: ["Round {r} complete. Rest."], halfway: ["Halfway."],
     finish: ["Workout complete. Well done."], warmup: ["Warm up."], cooldown: ["Cool down."] },
   minimal: { rate: 1.0,
-    prep: [""], prepQuick: [""], first: ["Go"], work: ["Go"], workQuick: ["Go"], lastQuick: ["Go"], finalRound: ["Go"], lastWork: ["Go"],
-    rest: ["Rest"], restQuick: ["Rest"], roundRest: ["Rest"], halfway: [""], finish: ["Done"], warmup: ["Go"], cooldown: ["Rest"] },
+    prep: ["First up, {next}"], prepQuick: [""], prepPlain: [""], first: ["Go"], work: ["Go"], workQuick: ["Go"], lastQuick: ["Go"], finalRound: ["Go"], lastWork: ["Go"],
+    rest: ["Rest. Next, {next}"], restQuick: ["Rest"], restPlain: ["Rest"], roundRest: ["Rest. Next round starts with {next}"], halfway: [""], finish: ["Done"], warmup: ["Go"], cooldown: ["Rest"] },
 };
 function coachSay(key, vars={}, o){ const st = COACH[data.settings.coach] || COACH.hype; const lines = st[key] || []; if (lines.length) speak(fill(pick(lines), vars), o); }
 function buzz(p){ if (data.settings.vibrate && navigator.vibrate) try { navigator.vibrate(p); } catch {} }
@@ -803,8 +803,9 @@ function renderSettings(){
     ${!hasTTS ? `<div class="small" style="color:var(--warm)">This browser doesn't support spoken voice.</div>` : `
     <div class="field" style="margin-top:12px"><span>Coach style</span>
       <div class="seg">${[["minimal","Countdown only"],["hype","Hype"],["calm","Calm"]].map(([k,l]) => `<button data-coach="${k}" class="${s.coach === k ? "on" : ""}">${l}</button>`).join("")}</div>
-      <div class="small dim" style="margin:6px 2px 0">${{hype:"Energetic and motivating: “Final round! Leave nothing behind!”", calm:"Just the facts: “Squats. 20 seconds.”", minimal:"Just “5, 4, 3, 2, 1, Go” and “Rest”. No other talking."}[s.coach]}</div></div>
-    <div class="field"><span>Spoken countdown at the end of each interval</span>
+      <div class="small dim" style="margin:6px 2px 0">${{hype:"Energetic and motivating: “Final round! Leave nothing behind!”", calm:"Just the facts: “Squats. 20 seconds.”", minimal:"Just the countdown, “Go” and “Rest”, plus the next exercise's name if the switch below is on."}[s.coach]}</div></div>
+    ${sw("announceNext", "Announce next exercise", "During rest: “Rest. Next, Squats”")}
+    <div class="field" style="margin-top:12px"><span>Spoken countdown at the end of each interval</span>
       <div class="seg">${[0,3,5].map(n => `<button data-vc="${n}" class="${s.voiceCount == n ? "on" : ""}">${n ? n + "…1" : "Off"}</button>`).join("")}</div></div>
     <div class="field"><span>Voice</span>
       <select id="vsel"><option value="">Auto (best available)${pickVoice() && !s.voiceURI ? " · " + esc(pickVoice().name) : ""}</option>
@@ -964,8 +965,8 @@ function enter(i, silent){
     else if (s.idx === 0 && s.round === R2 && R2 > 1) coachSay("finalRound", v);
     else coachSay("work", v);
   }
-  else if (s.type === "rest"){ audio.rest(); buzz(300); coachSay(quick ? "restQuick" : s.roundBreak ? "roundRest" : "rest", v); }
-  else if (s.type === "prep"){ coachSay(quick || !s.next ? "prepQuick" : "prep", v); }
+  else if (s.type === "rest"){ audio.rest(); buzz(300); coachSay(quick || !s.next ? "restQuick" : !data.settings.announceNext ? "restPlain" : s.roundBreak ? "roundRest" : "rest", v); }
+  else if (s.type === "prep"){ coachSay(quick || !s.next ? "prepQuick" : !data.settings.announceNext ? "prepPlain" : "prep", v); }
   else if (s.type === "warmup"){ audio.go(); coachSay("warmup", v); }
   else if (s.type === "cooldown"){ audio.rest(); coachSay("cooldown", v); }
 }
