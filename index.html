@@ -98,6 +98,12 @@ textarea{resize:vertical;min-height:80px}
 .demo-btn.has{color:var(--work)}
 .demo-btn svg{width:16px;height:16px}
 .ex .times{margin-top:10px}
+.pr{font-size:12px;font-weight:700;color:var(--muted);margin:10px 2px 6px}
+.pr:first-child{margin-top:0}
+.pc{display:inline-flex;gap:5px;align-items:center;font-size:12px;padding:4px 9px;border-radius:99px;margin:0 4px 5px 0;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);--c:var(--work)}
+.pc b{color:var(--text);font-weight:700}
+.pc.rest{--c:var(--rest)} .pc.warmup{--c:var(--warm)} .pc.cooldown{--c:var(--cool)}
+.pbreak{margin:4px 0 2px}.pbreak .pc{padding:6px 12px;font-size:13px}
 .summary{position:sticky;bottom:calc(var(--safe-b) + 10px);display:flex;gap:10px;align-items:center;background:rgba(23,27,33,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:18px;padding:10px 10px 10px 16px;margin-top:18px;z-index:5}
 .summary .tt{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
 /* sheet */
@@ -251,12 +257,12 @@ function toast(msg){ const t=document.createElement("div"); t.className="toast";
 
 /* ---------- storage ---------- */
 const KEY = "intervals.v1";
-const DEFAULT_SETTINGS = { sound:true, voice:true, vibrate:true, keepAwake:true, countdown:3, halfway:false, volume:0.8, voiceRate:1.05, voicePitch:1.1, prep:5, coach:"hype", voiceURI:"", voiceCount:5 };
+const DEFAULT_SETTINGS = { sound:true, voice:true, vibrate:true, keepAwake:true, countdown:3, halfway:false, volume:0.8, voiceRate:1.05, voicePitch:1.1, prep:5, coach:"minimal", voiceURI:"", voiceCount:5 };
 function sampleWorkout(){
   const names = ["Jumping Jacks","Squats","Push-ups","Mountain Climbers","Plank"];
   return {
     id: uid(), name: "Full Body Circuit", same: true, work: 20, rest: 10,
-    rounds: 3, roundRest: 60, warmup: 0, cooldown: 0,
+    rounds: 2, roundRest: 60, warmup: 0, cooldown: 0,
     exercises: names.map(n => ({ id: uid(), name: n, work: 20, rest: 10, notes: LIB[n] || "", demo: null })),
     created: Date.now(), updated: Date.now()
   };
@@ -266,6 +272,8 @@ function loadData(){
   try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
   if (!d) d = { workouts:[sampleWorkout()], history:[], settings:{}, quick:{work:20,rest:10,rounds:8} };
   d.settings = Object.assign({}, DEFAULT_SETTINGS, d.settings);
+  if (!d.settings.mig2){ d.settings.mig2 = true; d.settings.coach = "minimal"; d.settings.voiceCount = 5;
+    (d.workouts || []).forEach(w => { if (w.name === "Full Body Circuit" && w.rounds === 3) w.rounds = 2; }); }
   d.quick = d.quick || {work:20,rest:10,rounds:8};
   d.history = d.history || []; d.workouts = d.workouts || [];
   return d;
@@ -416,8 +424,8 @@ const COACH = {
     roundRest: ["Round {r} complete. Rest."], halfway: ["Halfway."],
     finish: ["Workout complete. Well done."], warmup: ["Warm up."], cooldown: ["Cool down."] },
   minimal: { rate: 1.0,
-    prep: ["Ready"], prepQuick: ["Ready"], first: ["Go"], work: ["Go"], workQuick: ["Go"], lastQuick: ["Last one. Go"], finalRound: ["Last round. Go"], lastWork: ["Last one. Go"],
-    rest: ["Rest"], restQuick: ["Rest"], roundRest: ["Round rest"], halfway: [""], finish: ["Done"], warmup: ["Warm up"], cooldown: ["Cool down"] },
+    prep: [""], prepQuick: [""], first: ["Go"], work: ["Go"], workQuick: ["Go"], lastQuick: ["Go"], finalRound: ["Go"], lastWork: ["Go"],
+    rest: ["Rest"], restQuick: ["Rest"], roundRest: ["Rest"], halfway: [""], finish: ["Done"], warmup: ["Go"], cooldown: ["Rest"] },
 };
 function coachSay(key, vars={}, o){ const st = COACH[data.settings.coach] || COACH.hype; const lines = st[key] || []; if (lines.length) speak(fill(pick(lines), vars), o); }
 function buzz(p){ if (data.settings.vibrate && navigator.vibrate) try { navigator.vibrate(p); } catch {} }
@@ -482,7 +490,7 @@ app.addEventListener("click", e => {
   const o = e.target.closest("[data-open]");
   if (o){ editing = clone(data.workouts.find(x => x.id === o.dataset.open)); go("edit"); return; }
   const a = e.target.closest("[data-a]"); if (!a) return;
-  if (a.dataset.a === "new"){ editing = { id: uid(), name: "", same: true, work: 20, rest: 10, rounds: 3, roundRest: 60, warmup: 0, cooldown: 0, exercises: [newEx(), newEx()], created: Date.now(), isNew: true }; go("edit"); }
+  if (a.dataset.a === "new"){ editing = { id: uid(), name: "", same: true, work: 20, rest: 10, rounds: 2, roundRest: 60, warmup: 0, cooldown: 0, exercises: [newEx(), newEx(), newEx(), newEx(), newEx()], created: Date.now(), isNew: true }; go("edit"); }
   if (a.dataset.a === "quick"){ const q = data.quick; startTimer({ id: "quick", name: "Quick timer", same: true, work: q.work, rest: q.rest, rounds: q.rounds, roundRest: 0, warmup: 0, cooldown: 0, exercises: [{ id: "q", name: "Work", work: q.work, rest: q.rest, demo: null, notes: "" }] }); }
 });
 function newEx(name=""){ return { id: uid(), name, work: editing ? editing.work : 20, rest: editing ? editing.rest : 10, notes: LIB[name] || "", demo: null }; }
@@ -527,6 +535,8 @@ function renderEdit(){
   <datalist id="lib">${Object.keys(LIB).map(n => `<option value="${esc(n)}">`).join("")}</datalist>
   <div id="exlist">${w.exercises.map((e, i) => exCard(e, i)).join("")}</div>
   <button class="btn block" data-e="add">${I.plus} Add exercise</button>
+  <div class="label">How it will run</div>
+  <div class="card" id="preview">${previewHTML(editing)}</div>
 
   <div class="summary">
     <div class="grow"><div class="small muted">Total</div><div class="tt" id="total">${fmt(totalTime(w))}</div></div>
@@ -550,7 +560,17 @@ function exCard(e, i){
       <button class="iconbtn" data-x="rm" aria-label="Remove" style="color:var(--danger)">${I.trash}</button>
     </div></div>`;
 }
-function updateTotal(){ const t = $("#total"); if (t) t.textContent = fmt(totalTime(editing)); }
+function updateTotal(){ const t = $("#total"); if (t) t.textContent = fmt(totalTime(editing)); const pv = $("#preview"); if (pv) pv.innerHTML = previewHTML(editing); }
+function previewHTML(w){
+  const tl = buildTimeline(w); if (!tl.length) return `<div class="muted small">Add an exercise to see the plan.</div>`;
+  const chip = x => `<span class="pc ${x.type}">${esc(x.type === "work" ? (x.label || "Exercise") : x.label)} <b>${fmt(x.dur)}</b></span>`;
+  let html = "", r = 0;
+  for (const x of tl){
+    if (x.round && x.round !== r && !x.roundBreak){ r = x.round; html += `<div class="pr">Round ${r}</div>`; }
+    if (x.roundBreak) html += `<div class="pbreak">${chip(x)}</div>`; else html += chip(x);
+  }
+  return html;
+}
 function setStepVal(st, v){
   const min = +st.dataset.min, max = +st.dataset.max;
   v = clamp(Math.round(v) || 0, min, max);
@@ -696,8 +716,8 @@ function renderSettings(){
     ${sw("voice", "Voice coach", "Announces exercises, cheers you on, counts you down")}
     ${!hasTTS ? `<div class="small" style="color:var(--warm)">This browser doesn't support spoken voice.</div>` : `
     <div class="field" style="margin-top:12px"><span>Coach style</span>
-      <div class="seg">${[["hype","Hype"],["calm","Calm"],["minimal","Minimal"]].map(([k,l]) => `<button data-coach="${k}" class="${s.coach === k ? "on" : ""}">${l}</button>`).join("")}</div>
-      <div class="small dim" style="margin:6px 2px 0">${{hype:"Energetic and motivating: “Final round! Leave nothing behind!”", calm:"Just the facts: “Squats. 20 seconds.”", minimal:"One word: “Go”, “Rest”, “Done”."}[s.coach]}</div></div>
+      <div class="seg">${[["minimal","Countdown only"],["hype","Hype"],["calm","Calm"]].map(([k,l]) => `<button data-coach="${k}" class="${s.coach === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="small dim" style="margin:6px 2px 0">${{hype:"Energetic and motivating: “Final round! Leave nothing behind!”", calm:"Just the facts: “Squats. 20 seconds.”", minimal:"Just “5, 4, 3, 2, 1, Go” and “Rest”. No other talking."}[s.coach]}</div></div>
     <div class="field"><span>Spoken countdown at the end of each interval</span>
       <div class="seg">${[0,3,5].map(n => `<button data-vc="${n}" class="${s.voiceCount == n ? "on" : ""}">${n ? n + "…1" : "Off"}</button>`).join("")}</div></div>
     <div class="field"><span>Voice</span>
