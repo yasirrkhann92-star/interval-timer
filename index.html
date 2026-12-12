@@ -437,12 +437,24 @@ const hasTTS = "speechSynthesis" in window;
 let voices = [];
 function loadVoices(){ if (!hasTTS) return; try { voices = speechSynthesis.getVoices() || []; } catch { voices = []; } }
 if (hasTTS){ loadVoices(); try { speechSynthesis.addEventListener("voiceschanged", () => { loadVoices(); if (view === "settings") renderSettings(); }); } catch {} }
+/* iPhone names are plain ("Evan"); the quality is only in the id, e.g. com.apple.voice.premium.en-US.Evan */
+function voiceQuality(v){
+  const t = (v.name + " " + (v.voiceURI || "")).toLowerCase();
+  if (/premium/.test(t)) return "Premium";
+  if (/enhanced/.test(t)) return "Enhanced";
+  if (/neural|natural/.test(t)) return "Natural";
+  if (/google/.test(t)) return "Google";
+  if (/compact/.test(t)) return "Basic";
+  return "";
+}
 function voiceScore(v){
-  const n = v.name.toLowerCase(), lang = (navigator.language || "en-US").toLowerCase();
+  const n = (v.name + " " + (v.voiceURI || "")).toLowerCase(), lang = (navigator.language || "en-US").toLowerCase();
   let sc = 0;
   if (!v.lang.toLowerCase().startsWith("en")) sc -= 100;
   if (v.lang.toLowerCase() === lang) sc += 3;
   if (/premium/.test(n)) sc += 12;
+  if (/compact/.test(n)) sc -= 3;
+  if (/eloquence|speech\.synthesis\.voice|siri_/.test(n)) sc -= 20;
   if (/enhanced|neural|natural|online/.test(n)) sc += 9;
   if (/google/.test(n)) sc += 6;
   if (/\b(ava|zoe|evan|nathan|noelle|joelle|samantha|allison|tom|aaron|nicky|serena|daniel|karen|moira|aria|jenny|guy)\b/.test(n)) sc += 2;
@@ -808,8 +820,8 @@ function renderSettings(){
     <div class="field" style="margin-top:12px"><span>Spoken countdown at the end of each interval</span>
       <div class="seg">${[0,3,5].map(n => `<button data-vc="${n}" class="${s.voiceCount == n ? "on" : ""}">${n ? n + "…1" : "Off"}</button>`).join("")}</div></div>
     <div class="field"><span>Voice</span>
-      <select id="vsel"><option value="">Auto (best available)${pickVoice() && !s.voiceURI ? " · " + esc(pickVoice().name) : ""}</option>
-      ${englishVoices().map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voiceURI ? "selected" : ""}>${esc(v.name)}${voiceScore(v) >= 9 ? " ★" : ""} (${esc(v.lang)})</option>`).join("")}</select></div>
+      <select id="vsel"><option value="">Auto (best available)${pickVoice() && !s.voiceURI ? " · " + esc(pickVoice().name) + (voiceQuality(pickVoice()) ? " " + voiceQuality(pickVoice()) : "") : ""}</option>
+      ${englishVoices().map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voiceURI ? "selected" : ""}>${esc(v.name)}${voiceQuality(v) ? " · " + voiceQuality(v) : ""}${voiceScore(v) >= 9 ? " ★" : ""} (${esc(v.lang)})</option>`).join("")}</select></div>
     <div class="grid2">
       <div class="field"><span>Speed</span><input type="range" class="range" min="0.7" max="1.4" step="0.05" value="${s.voiceRate}" data-num="voiceRate"></div>
       <div class="field"><span>Pitch</span><input type="range" class="range" min="0.7" max="1.4" step="0.05" value="${s.voicePitch}" data-num="voicePitch"></div>
