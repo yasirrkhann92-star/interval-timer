@@ -1,0 +1,11 @@
+// Cloudflare Workers config: copy only the app files into dist/ and serve them as a static site.
+{
+  "name": "interval-timer",
+  "compatibility_date": "2025-09-01",
+  "build": {
+    "command": "rm -rf dist && mkdir -p dist && cp index.html manifest.json sw.js icon.svg icon-192.png icon-512.png dist/"
+  },
+  "assets": {
+    "directory": "./dist"
+  }
+}
