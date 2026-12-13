@@ -453,7 +453,18 @@ const audio = {
 const hasTTS = "speechSynthesis" in window;
 let voices = [];
 function loadVoices(){ if (!hasTTS) return; try { voices = speechSynthesis.getVoices() || []; } catch { voices = []; } }
-if (hasTTS){ loadVoices(); try { speechSynthesis.addEventListener("voiceschanged", () => { loadVoices(); if (view === "settings") renderSettings(); }); } catch {} }
+/* iPhone fills the voice list late (and sometimes never fires voiceschanged), so re-read it a few times */
+function refreshVoices(){
+  const before = voices.map(v => v.voiceURI).join("|"); loadVoices();
+  if (voices.map(v => v.voiceURI).join("|") !== before && view === "settings" && !document.activeElement?.matches?.("input,select")) renderSettings();
+}
+if (hasTTS){
+  loadVoices();
+  try { speechSynthesis.addEventListener("voiceschanged", refreshVoices); } catch {}
+  try { speechSynthesis.onvoiceschanged = refreshVoices; } catch {}
+  [250, 1000, 2500, 5000, 10000].forEach(ms => setTimeout(refreshVoices, ms));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(refreshVoices, 300); });
+}
 /* iPhone names are plain ("Evan"); the quality is only in the id, e.g. com.apple.voice.premium.en-US.Evan */
 function voiceQuality(v){
   const t = (v.name + " " + (v.voiceURI || "")).toLowerCase();
@@ -817,6 +828,7 @@ function renderHistory(){
 
 /* ----- settings ----- */
 function renderSettings(){
+  if (hasTTS) loadVoices();
   const s = data.settings;
   const sw = (k, t, d) => `<div class="switch"><div><div class="t">${t}</div>${d ? `<div class="small muted">${d}</div>` : ""}</div><label class="tg"><input type="checkbox" data-set="${k}" ${s[k] ? "checked" : ""}><i></i></label></div>`;
   app.innerHTML = `<div class="top"><h1>Settings</h1></div>
@@ -853,6 +865,7 @@ function renderSettings(){
       <div class="field"><span>Speed</span><input type="range" class="range" min="0.7" max="1.4" step="0.05" value="${s.voiceRate}" data-num="voiceRate"></div>
       <div class="field"><span>Pitch</span><input type="range" class="range" min="0.7" max="1.4" step="0.05" value="${s.voicePitch}" data-num="voicePitch"></div>
     </div>
+    <div class="small dim" style="margin:-4px 2px 12px">${(() => { const en = englishVoices(), good = en.filter(v => voiceScore(v) >= 9).length; return `${voices.length} voices on this device · ${en.length} English · ${good} high quality`; })()} · <a href="#" data-st="refreshv" style="color:var(--rest)">Refresh voices</a></div>
     <button class="btn sm" data-st="testvoice">${I.sound} Test voice</button>
     <details class="small muted" style="margin-top:14px"><summary style="cursor:pointer;color:var(--text)">Get a more natural voice</summary>
       <p>The voice comes from your phone, so installing a better one makes a big difference. ★ marks the higher-quality voices.</p>
@@ -888,6 +901,7 @@ function renderSettings(){
     const pr = e.target.closest("[data-prep]"); if (pr){ s.prep = +pr.dataset.prep; save(); renderSettings(); return; }
     const b = e.target.closest("[data-st]"); if (!b) return;
     if (b.dataset.st === "test"){ audio.unlock(); audio.tick(); setTimeout(() => audio.go(), 500);  buzz(80); }
+    if (b.dataset.st === "refreshv"){ e.preventDefault(); try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); } catch {} setTimeout(() => { loadVoices(); renderSettings(); toast(`Found ${englishVoices().length} English voices`); }, 600); return; }
     if (b.dataset.st === "testvoice"){ audio.unlock(); voiceDemo(); }
     if (b.dataset.st === "export"){
       const blob = new Blob([JSON.stringify({ app: "intervals", v: 2, workouts: data.workouts, history: data.history, settings: data.settings }, null, 2)], { type: "application/json" });
