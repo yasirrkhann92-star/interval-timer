@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Intervals">
 <link rel="manifest" href="manifest.json">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Interval Timer</title>
@@ -162,11 +163,14 @@ textarea{resize:vertical;min-height:80px}
 .tlist li{font-size:15px;font-weight:600;color:var(--muted);padding:3px 9px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .tlist li.on{background:var(--ph);color:#0b0d10;font-weight:800}
 .tlist li.nx{color:var(--text);box-shadow:inset 0 0 0 1.5px var(--ph)}
-.timer.withlist.hasdemo .ring{width:min(28vw,15vh,120px)}
-.timer.withlist.hasdemo .ring .num{font-size:min(10vw,5.5vh,46px)}
-.timer.withlist.hasdemo .tlist li{font-size:13px;padding:2px 8px}
+.timer.withlist.hasdemo .ring{width:min(25vw,13vh,108px)}
+.timer.withlist.hasdemo .ring .num{font-size:min(9vw,5vh,42px)}
+.timer.withlist.hasdemo .tlist li{font-size:12.5px;padding:1px 8px}
+.timer.withlist.hasdemo .thero{padding:10px 12px 10px 10px}
+.timer.withlist.hasdemo .nextup{display:none}
+@media (max-height:620px){ .timer.withlist.hasdemo .phase-pill{display:none} .timer.withlist.hasdemo .main{gap:4px} }
 .timer.withlist .exname{font-size:clamp(22px,6.5vw,30px)}
-.tanim{position:relative;flex:none;height:min(25vh,calc((min(100vw,560px) - 36px) * .6),230px);aspect-ratio:16/10;max-width:100%;border-radius:18px;background:radial-gradient(120% 90% at 50% 100%,#1b222c,#10141a);border:1px solid var(--line);overflow:hidden}
+.tanim{position:relative;flex:none;height:min(max(130px,calc(100vh - 430px)),34vh,calc((min(100vw,560px) - 36px) * .62),300px);aspect-ratio:16/10;max-width:100%;border-radius:18px;background:radial-gradient(120% 90% at 50% 100%,#1b222c,#10141a);border:1px solid var(--line);overflow:hidden}
 .tanim-svg,.tanim-svg svg{width:100%;height:100%;display:block}
 .tanim-lbl{position:absolute;left:10px;top:8px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ph)}
 .tanim-lbl:empty{display:none}
@@ -339,7 +343,7 @@ function toast(msg){ const t=document.createElement("div"); t.className="toast";
 
 /* ---------- storage ---------- */
 const KEY = "intervals.v1";
-const DEFAULT_SETTINGS = { sound:true, voice:true, vibrate:true, keepAwake:true, countdown:3, halfway:false, volume:0.8, voiceRate:1.05, voicePitch:1.1, prep:5, coach:"minimal", announceNext:true, weightKg:0, unit:"kg", gender:"", name:"", anim:true, voiceURI:"", voiceCount:5 };
+const DEFAULT_SETTINGS = { sound:true, voice:true, vibrate:true, keepAwake:true, countdown:3, halfway:false, volume:0.8, voiceRate:1.05, voicePitch:1.1, prep:5, coach:"minimal", announceNext:true, weightKg:0, unit:"kg", gender:"", name:"", anim:true, anim3d:true, voiceURI:"", voiceCount:5 };
 function sampleWorkout(){
   const names = ["Jumping Jacks","Squats","Push-ups","Mountain Climbers","Plank"];
   return {
@@ -847,6 +851,9 @@ function renderSettings(){
     <div class="field"><span>Exercise animations show a</span>
       <div class="seg">${[["male","Man"],["female","Woman"]].map(([k,l]) => `<button data-gender="${k}" class="${(s.gender || "male") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
     ${sw("anim", "Exercise animations", "Animated demo above the timer for each exercise")}
+    <div class="field" style="margin-top:10px"><span>Animation style</span>
+      <div class="seg">${[[true,"3D figure"],[false,"Simple"]].map(([v,l]) => `<button data-a3d="${v}" class="${(s.anim3d !== false) === v ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="small dim" style="margin:6px 2px 0">3D downloads about 2 MB once, then works offline. Simple uses no data.</div></div>
     <div class="field" style="margin:12px 0 0"><span>Body weight (used to estimate calories)</span>
       <div class="row"><input id="wt" class="grow" inputmode="decimal" placeholder="e.g. ${s.unit === "lb" ? "165" : "75"}" value="${s.weightKg > 0 ? (s.unit === "lb" ? Math.round(s.weightKg * 2.20462) : Math.round(s.weightKg * 10) / 10) : ""}">
       <div class="seg" style="flex:none;width:120px">${["kg","lb"].map(u => `<button data-unit="${u}" class="${s.unit === u ? "on" : ""}">${u}</button>`).join("")}</div></div>
@@ -904,12 +911,14 @@ function renderSettings(){
   <div class="card small muted">
     <b style="color:var(--text)">iPhone:</b> open in Safari → Share → <i>Add to Home Screen</i>.<br>
     <b style="color:var(--text)">Android:</b> open in Chrome → ⋮ menu → <i>Install app</i>.
-  </div>`;
+  </div>
+  <div class="small dim" style="margin:14px 4px">3D characters by Quaternius (CC0). 3D engine: three.js (MIT licence).</div>`;
   app.onclick = e => {
     if (view !== "settings") return;
     const cd = e.target.closest("[data-cd]"); if (cd){ s.countdown = +cd.dataset.cd; save(); renderSettings(); return; }
     const co = e.target.closest("[data-coach]"); if (co){ s.coach = co.dataset.coach; save(); renderSettings(); audio.unlock(); coachSay(s.coach === "minimal" ? "work" : "finalRound", { ex: "Squats", dur: 20 }); return; }
     const vcb = e.target.closest("[data-vc]"); if (vcb){ s.voiceCount = +vcb.dataset.vc; save(); renderSettings(); return; }
+    const a3 = e.target.closest("[data-a3d]"); if (a3){ s.anim3d = a3.dataset.a3d === "true"; save(); renderSettings(); return; }
     const gb = e.target.closest("[data-gender]"); if (gb){ s.gender = gb.dataset.gender; save(); renderSettings(); return; }
     const un = e.target.closest("[data-unit]"); if (un){ s.unit = un.dataset.unit; save(); renderSettings(); return; }
     const pr = e.target.closest("[data-prep]"); if (pr){ s.prep = +pr.dataset.prep; save(); renderSettings(); return; }
@@ -1109,6 +1118,22 @@ const ANIM = (() => {
   return { mount, keyFor, keys: Object.keys(POSES) };
 })();
 
+/* ---------- 3D demos (loaded on demand; 2D figure is the fallback) ---------- */
+let FIT3D = null, fit3dLoading = null, webgl = null;
+function webglOK(){ if (webgl === null){ try { const c = document.createElement("canvas"); webgl = !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { webgl = false; } } return webgl; }
+const want3D = () => data.settings.anim !== false && data.settings.anim3d !== false && webglOK();
+function load3D(){
+  if (!fit3dLoading) fit3dLoading = import("./fit3d.js").then(m => (FIT3D = m)).catch(e => { fit3dLoading = null; throw e; });
+  return fit3dLoading;
+}
+function mountAnim(box, key, fig){
+  if (want3D() && FIT3D && FIT3D.has(key)){
+    const c = FIT3D.mount(box, key, fig);
+    if (c){ c.ready.catch(() => { if (T && T.anim === c){ T.anim = ANIM.mount(box, key, fig); } }); return c; }
+  }
+  return ANIM.mount(box, key, fig);
+}
+
 /* ---------- timer engine ---------- */
 let T = null; // running session
 const PHASE_COLOR = { work: "var(--work)", rest: "var(--rest)", warmup: "var(--warm)", cooldown: "var(--cool)", prep: "var(--warm)" };
@@ -1123,6 +1148,8 @@ function startTimer(w){
   mountTimer();
   enter(0);
   T.iv = setInterval(tick, 200);
+  if (want3D() && w.id !== "quick"){ const fig = data.settings.gender === "female" ? "female" : "male";
+    load3D().then(m => m.preload(fig)).then(() => { if (T && T.i >= 0) enter(T.i, true, true); }).catch(() => {}); }
   loop();
   keepAwake(true);
 }
@@ -1162,12 +1189,14 @@ function mountTimer(){
 }
 function seg(){ return T.tl[T.i]; }
 function remaining(){ return T.paused ? T.remain : (T.endAt - performance.now()) / 1000; }
-function enter(i, silent){
+function enter(i, silent, keepTime){
   if (i >= T.tl.length) return finish(true);
   T.i = Math.max(0, i);
   const s = seg();
-  T.endAt = performance.now() + s.dur * 1000; T.remain = s.dur; T.lastSec = null; T.halfDone = false;
-  if (T.paused) T.remain = s.dur;
+  if (!keepTime){
+    T.endAt = performance.now() + s.dur * 1000; T.remain = s.dur; T.lastSec = null; T.halfDone = false;
+    if (T.paused) T.remain = s.dur;
+  }
   const el = $("#timer");
   el.style.setProperty("--ph", PHASE_COLOR[s.type]);
   const workSegs = T.tl.filter(x => x.type === "work");
@@ -1187,7 +1216,8 @@ function enter(i, silent){
   $("#tdemowrap").style.display = demoEx ? "" : "none";
   const fig = data.settings.gender === "female" ? "female" : "male";
   const akey = !demoEx && data.settings.anim !== false && showEx && T.w.id !== "quick" && s.type !== "cooldown" ? ANIM.keyFor(showEx.name) : null;
-  if (!akey || !T.anim || T.anim.key !== akey || T.anim.gender !== fig){ if (T.anim) T.anim.stop(); T.anim = akey ? ANIM.mount($("#tanimsvg"), akey, fig) : null; if (T.anim && T.paused) T.anim.pause(true); }
+  const up3d = akey && T.anim && !T.anim.is3D && want3D() && FIT3D && FIT3D.has(akey);
+  if (!akey || !T.anim || T.anim.key !== akey || T.anim.gender !== fig || up3d){ if (T.anim) T.anim.stop(); T.anim = akey ? mountAnim($("#tanimsvg"), akey, fig) : null; if (T.anim && T.paused) T.anim.pause(true); }
   $("#tanim").style.display = T.anim ? "" : "none";
   $("#tanimlbl").textContent = T.anim && s.type !== "work" ? "Up next" : "";
   el.classList.toggle("hasdemo", !!demoEx || !!T.anim);
