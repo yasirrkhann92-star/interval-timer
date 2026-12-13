@@ -234,6 +234,163 @@ Object.assign(X, {
   } },
 });
 
+/* ---------- batch 2: shared building blocks ---------- */
+function mix(a, b, u){
+  if (Array.isArray(a)) return a.map((v, i) => lerp(v, b[i], u));
+  if (typeof a === "number") return typeof b === "number" ? lerp(a, b, u) : a;
+  if (a && typeof a === "object"){ const o = {}; for (const k of Object.keys(a)) o[k] = b && k in b ? mix(a[k], b[k], u) : a[k]; return o; }
+  return u < .5 ? a : b;
+}
+function seq(t, keys){
+  let i = 0; while (i < keys.length - 2 && t >= keys[i + 1][0]) i++;
+  const [t0, A] = keys[i], [t1, B] = keys[i + 1], u = t1 > t0 ? clamp((t - t0) / (t1 - t0), 0, 1) : 0;
+  return { P: mix(A, B, ease(u)), i, u };
+}
+const standPose = K => ({ pf: .4, pelvis: [0, K.pelvisH - .01, 0], torso: [3, 0, 0], head: 0,
+  fl: { at: [K.hipHalf, K.ankleH, 0], pitch: 0, yaw: -4, knee: [.3, 0, 1] }, fr: { at: [-K.hipHalf, K.ankleH, 0], pitch: 0, yaw: 4, knee: [-.3, 0, 1] },
+  hl: { at: [K.hipHalf + .13, K.pelvisH - .04, .04], elbow: [.5, -.3, -.6] }, hr: { at: [-(K.hipHalf + .13), K.pelvisH - .04, .04], elbow: [-.5, -.3, -.6] } });
+function plankTop(K, zH = .55){
+  const handH = .035, toes = .07, topH = Math.sqrt(Math.max(.01, K.arm * K.arm * .94 - .01)) + handH, D = K.leg + K.torso;
+  const dy = topH - toes, zF = zH - Math.sqrt(D * D - dy * dy), k = K.leg / D;
+  return { pelvis: [0, toes + dy * k, zF + (zH - zF) * k], pitch: Math.atan2(zH - zF, dy) / D2R, zF, zH, toes, handH, hx: K.shHalf + .1 };
+}
+const plankPose = (K, pt) => ({ pf: 1, pelvis: pt.pelvis.slice(), torso: [pt.pitch, 0, 0], head: -22,
+  fl: { at: [.07, pt.toes, pt.zF], pitch: 68, yaw: 0, knee: [0, -1, .2] }, fr: { at: [-.07, pt.toes, pt.zF], pitch: 68, yaw: 0, knee: [0, -1, .2] },
+  hl: { at: [pt.hx, pt.handH, pt.zH], elbow: [.7, .5, -1], palm: "down" }, hr: { at: [-pt.hx, pt.handH, pt.zH], elbow: [-.7, .5, -1], palm: "down" } });
+function forearmPlank(K){
+  const toes = .07, shY = K.ua + .045, zS = .35, D = K.leg + K.torso, dy = shY - toes, zF = zS - Math.sqrt(D * D - dy * dy), k = K.leg / D;
+  return { pelvis: [0, toes + dy * k, zF + (zS - zF) * k], pitch: Math.atan2(zS - zF, dy) / D2R, zF, zS, toes };
+}
+function revPlank(K, elbow){
+  const heel = .075, shY = elbow ? K.ua + .045 : Math.sqrt(Math.max(.01, K.arm * K.arm * .96)) + .035;
+  const D = K.leg + K.torso, dy = shY - heel, dz = Math.sqrt(D * D - dy * dy), zA = dz * .5, zS = -dz * .5, k = K.leg / D;
+  return { pelvis: [0, heel + dy * k, zA - dz * k], pitch: -Math.atan2(dz, dy) / D2R, zA, zS, heel };
+}
+const revPlankPose = (K, r, elbow) => ({ pf: 1, pelvis: r.pelvis.slice(), torso: [r.pitch, 0, 0], head: 20,
+  fl: { at: [.08, r.heel, r.zA], pitch: -60, yaw: 0, knee: [0, 1, 0] }, fr: { at: [-.08, r.heel, r.zA], pitch: -60, yaw: 0, knee: [0, 1, 0] },
+  hl: elbow ? { at: [K.shHalf - .04, .04, r.zS + K.fa * .9], elbow: [.2, -1, -.6] } : { at: [K.shHalf + .02, .035, r.zS - .03], elbow: [.4, 0, -1] },
+  hr: elbow ? { at: [-(K.shHalf - .04), .04, r.zS + K.fa * .9], elbow: [-.2, -1, -.6] } : { at: [-(K.shHalf + .02), .035, r.zS - .03], elbow: [-.4, 0, -1] } });
+function kneeRun(K, t, o = {}){
+  const a = Math.sin(2 * Math.PI * t), kl = ease(Math.max(0, a)), kr = ease(Math.max(0, -a)), lift = o.lift ?? 1;
+  const y = K.pelvisH - .02 + .02 * Math.abs(a) * lift;
+  const P = standPose(K); P.pelvis = [0, y, 0]; P.torso = [o.lean ?? 2, 0, 0];
+  const knee = (x, k) => ({ at: [x, lerp(K.ankleH, y - .44, k * lift), lerp(0, .36, k * lift)], pitch: 25 * k, yaw: 0, knee: [0, .6, 1] });
+  P.fl = knee(K.hipHalf, kl); P.fr = knee(-K.hipHalf, kr);
+  return { P, a, kl, kr, y };
+}
+function latLunge(K, t, touch){
+  const s = t < .5 ? 1 : -1, u = (t * 2) % 1, d = ease(wave(u));
+  const y = lerp(K.pelvisH - .01, .6, d), lean = lerp(3, touch ? 48 : 30, d);
+  const P = standPose(K); P.pelvis = [s * .28 * d, y, -.12 * d]; P.torso = [lean, 0, 0]; P.head = -lean * .5;
+  const bent = { at: [s * (K.hipHalf + .32 * d), K.ankleH, .02 * d], pitch: 0, yaw: -s * 12 * d, knee: [s * .35, 0, 1] };
+  const straight = { at: [-s * (K.hipHalf + .42 * d), K.ankleH, 0], pitch: 0, yaw: s * 6 * d, knee: [-s * .1, .2, 1] };
+  P.fl = s > 0 ? bent : straight; P.fr = s > 0 ? straight : bent;
+  const low = side => [side * (K.hipHalf + .13), y - .03, .04];
+  const hand = touch
+    ? side => ({ at: mix(low(side), [s * (K.hipHalf + .3) + side * .05, .05, .34], d), elbow: [side * .4, -.3, -.6] })
+    : side => ({ at: mix(low(side), [side * .07, y + .36, .3 + P.pelvis[2]], d), elbow: [side * .7, -.4, -.5] });
+  P.hl = hand(1); P.hr = hand(-1);
+  return P;
+}
+
+Object.assign(X, {
+  lunge: { dur: 3.4, yaw: 62, pose(t, K){
+    const s = t < .5 ? 1 : -1, u = (t * 2) % 1, d = wave(u);
+    const step = ease(clamp(d * 1.7, 0, 1)), drop = ease(clamp((d - .3) / .7, 0, 1)), lift = .05 * Math.sin(Math.PI * step) * (1 - drop);
+    const y = lerp(K.pelvisH - .01, K.ankleH + K.calf + .05, drop), fz = .66 * step;
+    const P = standPose(K); P.pelvis = [0, y, fz * .42 - .02 * drop]; P.torso = [4, 0, 0];
+    const front = { at: [s * K.hipHalf * .95, K.ankleH + lift, fz], pitch: 0, yaw: -s * 4, knee: [s * .1, 0, 1] };
+    const back = { at: [-s * K.hipHalf * .95, K.ankleH + .05 * drop, -.06 * drop], pitch: 45 * drop, yaw: s * 4, knee: [0, -.4, 1] };
+    P.fl = s > 0 ? front : back; P.fr = s > 0 ? back : front;
+    const hip = side => ({ at: [side * (K.hipHalf + .11), y + .1, P.pelvis[2] + .02], elbow: [side, -.2, -1] });
+    P.hl = hip(1); P.hr = hip(-1);
+    return P;
+  } },
+  latlunge: { dur: 3.4, yaw: 18, pose: (t, K) => latLunge(K, t, false) },
+  latlungetouch: { dur: 3.6, yaw: 22, pose: (t, K) => latLunge(K, t, true) },
+  climber: { dur: .9, yaw: 70, floor: true, pose(t, K){
+    const pt = plankTop(K), P = plankPose(K, pt), kl = ease(clamp(.5 + 2.5 * Math.sin(2 * Math.PI * t), 0, 1)), kr = 1 - kl;
+    const drive = (x, k) => ({ at: [x, pt.toes + .13 * Math.sin(Math.PI * k) + .05 * k, lerp(pt.zF, pt.pelvis[2] + .05, k)], pitch: lerp(68, 25, k), yaw: 0, knee: [0, -.35, 1] });
+    P.fl = drive(.08, kl); P.fr = drive(-.08, kr);
+    P.pelvis[1] += .02 * Math.abs(kl - .5);
+    return P;
+  } },
+  plank: { dur: 3.2, yaw: 72, floor: true, pose(t, K){
+    const f = forearmPlank(K), b = .006 * Math.sin(2 * Math.PI * t), ex = K.shHalf - .1;
+    return { pf: 1, pelvis: [0, f.pelvis[1] + b, f.pelvis[2]], torso: [f.pitch, 0, 0], head: -18,
+      fl: { at: [.07, f.toes, f.zF], pitch: 68, yaw: 0, knee: [0, -1, .2] }, fr: { at: [-.07, f.toes, f.zF], pitch: 68, yaw: 0, knee: [0, -1, .2] },
+      hl: { at: [ex, .045, f.zS + K.fa * .93], elbow: [.2, -1, -.4], palm: "down", turn: 30 }, hr: { at: [-ex, .045, f.zS + K.fa * .93], elbow: [-.2, -1, -.4], palm: "down", turn: 30 } };
+  } },
+  plankjack: { dur: 1.0, yaw: 35, floor: true, pose(t, K){
+    const pt = plankTop(K), P = plankPose(K, pt), o = ease(wave(t)), hop = .04 * Math.abs(Math.sin(2 * Math.PI * t)), fx = lerp(.07, .3, o);
+    P.fl.at = [fx, pt.toes + hop, pt.zF + .03 * o]; P.fr.at = [-fx, pt.toes + hop, pt.zF + .03 * o];
+    P.fl.knee = [.3, -1, .2]; P.fr.knee = [-.3, -1, .2]; P.pelvis[1] += hop * .6;
+    return P;
+  } },
+  buttkick: { dur: .75, yaw: 72, pose(t, K){
+    const a = Math.sin(2 * Math.PI * t), kl = ease(Math.max(0, a)), kr = ease(Math.max(0, -a)), y = K.pelvisH - .02 + .015 * Math.abs(a);
+    const P = standPose(K); P.pelvis = [0, y, 0]; P.torso = [6, 0, 0];
+    const kick = (x, k) => ({ at: [x, lerp(K.ankleH, y - .2, k), lerp(0, -.24, k)], pitch: 40 * k, yaw: 0, knee: [0, -1, .25] });
+    P.fl = kick(K.hipHalf, kl); P.fr = kick(-K.hipHalf, kr);
+    const arm = (side, f) => ({ at: [side * (K.hipHalf + .1), y + .22 + .05 * Math.max(0, f), .16 * f], elbow: [side * .3, -.6, -1] });
+    P.hl = arm(1, -a); P.hr = arm(-1, a);
+    return P;
+  } },
+  highknee: { dur: .7, yaw: 65, pose(t, K){
+    const { P, a, y } = kneeRun(K, t);
+    const arm = (side, f) => ({ at: [side * (K.hipHalf + .1), y + .24 + .1 * Math.max(0, f), .2 * f], elbow: [side * .3, -.6, -1] });
+    P.hl = arm(1, -a); P.hr = arm(-1, a); return P;
+  } },
+  jog: { dur: .6, yaw: 65, pose(t, K){
+    const { P, a, y } = kneeRun(K, t, { lift: .45, lean: 5 });
+    const arm = (side, f) => ({ at: [side * (K.hipHalf + .1), y + .2, .14 * f], elbow: [side * .3, -.6, -1] });
+    P.hl = arm(1, -a); P.hr = arm(-1, a); return P;
+  } },
+  highkneeclap: { dur: .95, yaw: 50, pose(t, K){
+    const { P, kl, kr, y } = kneeRun(K, t), k = Math.max(kl, kr), sx = kl >= kr ? 1 : -1;
+    P.torso = [2 + 22 * k, 0, 0];
+    const hand = side => ({ at: mix([side * .14, y + .42, .2], [sx * K.hipHalf + side * .03, y - .04, .34], k), elbow: [side * .6, -.3, -.6] });
+    P.hl = hand(1); P.hr = hand(-1); return P;
+  } },
+  kneetap: { dur: 1.1, yaw: 40, pose(t, K){
+    const { P, kl, kr, y } = kneeRun(K, t, { lift: .85 }), k = Math.max(kl, kr);
+    P.torso = [2 + 18 * k, (kl - kr) * 12, 0];
+    const kneePt = side => [side * K.hipHalf, y + .12, .4], rest = side => [side * (K.hipHalf + .12), y + .2, .05];
+    P.hl = { at: mix(rest(1), kneePt(-1), kr), elbow: [.6, -.5, -.5] };
+    P.hr = { at: mix(rest(-1), kneePt(1), kl), elbow: [-.6, -.5, -.5] };
+    return P;
+  } },
+  frontkick: { dur: 2.0, yaw: 58, pose(t, K){
+    const s = t < .5 ? 1 : -1, u = (t * 2) % 1, w = ease(wave(u)), y = K.pelvisH - .015, hipX = s * K.hipHalf, ang = 82 * w * D2R;
+    const P = standPose(K); P.pelvis = [-hipX * .12 * w, y, -.02 * w]; P.torso = [lerp(3, -6, w), 0, 0];
+    const kick = { at: [hipX, y - Math.cos(ang) * K.leg * .97, Math.sin(ang) * K.leg * .97], pitch: -20 * w, yaw: 0, knee: [0, .4, 1] };
+    const stand = { at: [-hipX, K.ankleH, 0], pitch: 0, yaw: s * 4, knee: [0, 0, 1] };
+    P.fl = s > 0 ? kick : stand; P.fr = s > 0 ? stand : kick;
+    const guard = side => ({ at: [side * .13, y + .4, .24], elbow: [side * .5, -1, -.3] });
+    P.hl = guard(1); P.hr = guard(-1); return P;
+  } },
+  burpee: { dur: 3.3, yaw: 60, floor: true, pose(t, K){
+    const st = standPose(K), zH = .48, pt = plankTop(K, zH), pl = plankPose(K, pt);
+    const crouch = { pf: .5, pelvis: [0, .40, -.06], torso: [76, 0, 0], head: -20,
+      fl: { at: [K.hipHalf, K.ankleH, 0], pitch: 0, yaw: -4, knee: [.3, 0, 1] }, fr: { at: [-K.hipHalf, K.ankleH, 0], pitch: 0, yaw: 4, knee: [-.3, 0, 1] },
+      hl: { at: [pt.hx, pt.handH, zH], elbow: [.7, .5, -1], palm: "down" }, hr: { at: [-pt.hx, pt.handH, zH], elbow: [-.7, .5, -1], palm: "down" } };
+    const top = K.pelvisH + .1 + K.torso + .42;
+    const jump = { pf: .4, pelvis: [0, K.pelvisH + .1, 0], torso: [0, 0, 0], head: 0,
+      fl: { at: [K.hipHalf, K.ankleH + .12, 0], pitch: 30, yaw: -4, knee: [.3, 0, 1] }, fr: { at: [-K.hipHalf, K.ankleH + .12, 0], pitch: 30, yaw: 4, knee: [-.3, 0, 1] },
+      hl: { at: [.2, top, .06], elbow: [.6, -.3, -.6] }, hr: { at: [-.2, top, .06], elbow: [-.6, -.3, -.6] } };
+    const { P, i, u } = seq(t, [[0, st], [.14, crouch], [.3, pl], [.42, pl], [.56, crouch], [.72, jump], [.86, st], [1, st]]);
+    if (i === 1 || i === 3){ const h = .1 * Math.sin(Math.PI * u); P.fl.at[1] += h; P.fr.at[1] += h; }
+    return P;
+  } },
+  revplank: { dur: 3.2, yaw: 80, floor: true, pose(t, K){ const P = revPlankPose(K, revPlank(K, false), false); P.pelvis[1] += .006 * Math.sin(2 * Math.PI * t); return P; } },
+  elbowrevplank: { dur: 3.2, yaw: 80, floor: true, pose(t, K){ const P = revPlankPose(K, revPlank(K, true), true); P.pelvis[1] += .006 * Math.sin(2 * Math.PI * t); return P; } },
+  revplankmarch: { dur: 2.4, yaw: 80, floor: true, pose(t, K){
+    const r = revPlank(K, false), P = revPlankPose(K, r, false), a = Math.sin(2 * Math.PI * t), kl = ease(Math.max(0, a)), kr = ease(Math.max(0, -a));
+    const march = (x, k) => ({ at: [x, lerp(r.heel, .38, k), lerp(r.zA, r.pelvis[2] + .34, k)], pitch: lerp(-60, 10, k), yaw: 0, knee: [0, 1, .3] });
+    P.fl = march(.08, kl); P.fr = march(-.08, kr); return P;
+  } },
+});
+
 /* ---------- renderer (shared) ---------- */
 let R3 = null;
 function renderer(){

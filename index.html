@@ -1022,6 +1022,16 @@ const ANIM = (() => {
     [/^butt kicks?$/, "buttkick"],
     [/^high knees?$/, "highknee"],
     [/^(forearm |elbow )?planks?$/, "plank"],
+    [/^plank jacks?$/, "plankjack"],
+    [/^high knee claps?$/, "highkneeclap"],
+    [/^(in[- ]place jog(ging)?|jog(ging)?( in place)?|running in place)$/, "jog"],
+    [/^(alt(ernating)? )?knee taps?$/, "kneetap"],
+    [/^(alt(ernating)? )?front kicks?$/, "frontkick"],
+    [/^lateral lunges? ?(\+|and|&) ?floor touch(es)?$/, "latlungetouch"],
+    [/^(lateral|side) lunges?$/, "latlunge"],
+    [/^reverse plank march(es)?$/, "revplankmarch"],
+    [/^reverse planks?$/, "revplank"],
+    [/^elbow reverse planks?$/, "elbowrevplank"],
   ];
   const keyFor = name => { const n = String(name || "").toLowerCase().replace(/\s+/g, " ").trim(); for (const [re, k] of RULES) if (re.test(n)) return k; return null; };
 
