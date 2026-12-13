@@ -1008,18 +1008,22 @@ const ANIM = (() => {
       [.5, { hip: [161, 171], torso: 67, ff: [88, 202], bf: [84, 202], fh: [216, 202], bh: [212, 202] }],
       [.66, crouch], [.82, { hip: [180, 104], torso: 0, ff: [182, 186], bf: [178, 186], fh: [190, 6], bh: [172, 6] }], [1, stand]] },
   };
+  // Exact names only: an exercise gets an animation only if it really shows that movement.
   const RULES = [
-    [/burpee/, "burpee"],
-    [/mountain climber/, "climber"],
-    [/push.?up|knee push/, "pushup"],
-    [/jumping jack|squat jack|punch jack|star jump/, "jack"],
-    [/lunge/, "lunge"],
-    [/squat/, "squat"],
-    [/butt kick/, "buttkick"],
-    [/high knee|in place jog|jog|running in place|knee tap/, "highknee"],
-    [/^(?!.*reverse).*\bplank\b(?!.*march)/, "plank"],
+    [/^burpees?$/, "burpee"],
+    [/^mountain climbers?$/, "climber"],
+    [/^push[- ]?ups?$/, "pushup"],
+    [/^(jumping jacks?|star jumps?)$/, "jack"],
+    [/^squat jacks?$/, "squatjack"],
+    [/^squat ?(\+|and|&) ?toe touch(es)?$/, "squattoe"],
+    [/^side[- ]?step squats?$/, "sidestepsquat"],
+    [/^(front |forward )?lunges?$/, "lunge"],
+    [/^(air |bodyweight )?squats?$/, "squat"],
+    [/^butt kicks?$/, "buttkick"],
+    [/^high knees?$/, "highknee"],
+    [/^(forearm |elbow )?planks?$/, "plank"],
   ];
-  const keyFor = name => { const n = String(name || "").toLowerCase(); for (const [re, k] of RULES) if (re.test(n)) return k; return null; };
+  const keyFor = name => { const n = String(name || "").toLowerCase().replace(/\s+/g, " ").trim(); for (const [re, k] of RULES) if (re.test(n)) return k; return null; };
 
   const add = (a, b) => [a[0] + b[0], a[1] + b[1]], sub = (a, b) => [a[0] - b[0], a[1] - b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
   const lerp = (a, b, u) => a + (b - a) * u, lerp2 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];

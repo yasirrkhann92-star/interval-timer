@@ -184,6 +184,56 @@ const X = {
   } },
 };
 
+/* stand ↔ wide squat helpers shared by the squat variations */
+function wideSquat(K, d, o){
+  // d = squat depth 0..1, o = {x: pelvis x shift, lean, hands: "chest" | "down"}
+  const y = lerp(K.pelvisH - .01, K.ankleH + K.calf * .95 + .07, d);
+  const z = lerp(0, -.15, d), lean = lerp(3, o.lean ?? 28, d);
+  const chestY = y + .36, chestZ = z + .3;
+  const hand = side => o.hands === "chest"
+    ? [lerp(side * (K.hipHalf + .13), side * .06, d), lerp(y - .03, chestY, d), lerp(.04, chestZ, d)]
+    : [side * (K.hipHalf + .13), y - .03, .04];
+  return { pelvis: [o.x || 0, y, z], torso: [lean, 0, 0], head: -lean * .55,
+    hl: { at: hand(1), elbow: [.7, -.4, -.5] }, hr: { at: hand(-1), elbow: [-.7, -.4, -.5] } };
+}
+Object.assign(X, {
+  squatjack: { dur: 1.3, yaw: 20, pose(t, K){
+    const o = ease(wave(t)), hop = .06 * Math.abs(Math.sin(2 * Math.PI * t)), air = Math.max(0, hop - .015);
+    const P = wideSquat(K, o * .9, { hands: "chest", lean: 22 });
+    P.pelvis[1] += hop;
+    const fx = lerp(K.hipHalf - .01, K.hipHalf + .32, o), ty = lerp(4, 24, o);
+    P.fl = { at: [fx, K.ankleH + air, 0], yaw: -ty, knee: [.6, 0, 1] };
+    P.fr = { at: [-fx, K.ankleH + air, 0], yaw: ty, knee: [-.6, 0, 1] };
+    return P;
+  } },
+  sidestepsquat: { dur: 3.2, yaw: 22, pose(t, K){
+    const seg = t < .5 ? 0 : 1, u = (t * 2) % 1, d = ease(wave(u)), s = seg ? -1 : 1;
+    const step = .36 * d, lift = .05 * Math.sin(Math.PI * clamp(d / .7, 0, 1)) * (d < .7 ? 1 : 0);
+    const P = wideSquat(K, d * .85, { hands: "chest", lean: 26, x: s * step / 2 });
+    const moving = [s * (K.hipHalf + step), K.ankleH + lift, 0], still = [-s * K.hipHalf, K.ankleH, 0];
+    const L = s > 0 ? moving : still, R = s > 0 ? still : moving;
+    P.fl = { at: L, yaw: -lerp(4, 18, d), knee: [.6, 0, 1] };
+    P.fr = { at: R, yaw: lerp(4, 18, d), knee: [-.6, 0, 1] };
+    return P;
+  } },
+  squattoe: { dur: 4.8, yaw: 50, pose(t, K){
+    const seg = Math.floor(t * 4) % 4, u = (t * 4) % 1, w = ease(wave(u));
+    if (seg === 0 || seg === 2) return X.squat.pose(u, K);
+    // kick: seg 1 = right leg + left hand, seg 3 = left leg + right hand
+    const s = seg === 1 ? -1 : 1, ang = lerp(0, 82, w) * D2R, lean = lerp(4, 24, w);
+    const y = K.pelvisH - .015, hipX = s * K.hipHalf;
+    const foot = [hipX * 1.05, y - Math.cos(ang) * K.leg * .97, Math.sin(ang) * K.leg * .97];
+    const support = [-hipX, K.ankleH, 0];
+    const reach = [foot[0] * .6, foot[1] + .1, foot[2]];
+    const kick = { at: foot, pitch: lerp(0, -25, w), knee: [0, .4, 1] }, stand = { at: support, knee: [0, 0, 1] };
+    const reachArm = { at: [lerp(-s * (K.hipHalf + .13), reach[0], w), lerp(y - .03, reach[1], w), lerp(.04, reach[2], w)], elbow: [-s * .3, -.6, -.6] };
+    const otherArm = { dir: [s * .45, -1, lerp(.05, -.45, w)], elbow: [s * .3, -.6, -.6] };
+    return { pelvis: [-hipX * .15 * w, y, -.03 * w], torso: [lean, s * -14 * w, 0], head: -lean * .4,
+      fl: s > 0 ? kick : stand, fr: s > 0 ? stand : kick,
+      hl: s > 0 ? otherArm : reachArm, hr: s > 0 ? reachArm : otherArm };
+  } },
+});
+
 /* ---------- renderer (shared) ---------- */
 let R3 = null;
 function renderer(){
