@@ -870,7 +870,7 @@ function renderSettings(){
   </div>
   <div class="label">Backup</div>
   <div class="card">
-    <div class="small muted" style="margin-bottom:12px">Workouts are stored on this device. Export a backup file to move them to another phone (uploaded demo videos aren't included; links are).</div>
+    <div class="small muted" style="margin-bottom:12px">Workouts are stored on this device. Export a backup file to move them to another phone or web address. It includes your workouts, history and settings (uploaded demo videos aren't included; links are).</div>
     <div class="row"><button class="btn sm grow" data-st="export">Export workouts</button>
     <label class="btn sm grow file-btn">Import<input type="file" accept="application/json,.json" id="imp"></label></div>
   </div>
@@ -890,7 +890,7 @@ function renderSettings(){
     if (b.dataset.st === "test"){ audio.unlock(); audio.tick(); setTimeout(() => audio.go(), 500);  buzz(80); }
     if (b.dataset.st === "testvoice"){ audio.unlock(); voiceDemo(); }
     if (b.dataset.st === "export"){
-      const blob = new Blob([JSON.stringify({ app: "intervals", v: 1, workouts: data.workouts, settings: data.settings }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ app: "intervals", v: 2, workouts: data.workouts, history: data.history, settings: data.settings }, null, 2)], { type: "application/json" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `intervals-backup-${new Date().toISOString().slice(0,10)}.json`; a.click();
     }
   };
@@ -901,8 +901,15 @@ function renderSettings(){
   $("#imp").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.workouts)) throw 0;
-      let n = 0; j.workouts.forEach(w => { if (!data.workouts.some(x => x.id === w.id)) { data.workouts.push(w); n++; } });
-      save(); toast(`Imported ${n} workout${n === 1 ? "" : "s"}`); }
+      const sig = w => JSON.stringify([w.name, w.rounds, w.roundRest, w.same, w.work, w.rest, (w.exercises || []).map(e => [e.name, e.work, e.rest])]);
+      let n = 0; j.workouts.forEach(w => { if (!w || !Array.isArray(w.exercises)) return;
+        const twin = data.workouts.findIndex(x => sig(x) === sig(w));
+        if (data.workouts.some(x => x.id === w.id)) return;
+        if (twin >= 0){ if (!data.history.length && data.workouts[twin].name === "Full Body Circuit") data.workouts[twin] = w; return; }
+        data.workouts.push(w); n++; });
+      let hn = 0; (Array.isArray(j.history) ? j.history : []).forEach(x => { if (x && x.id && !data.history.some(y => y.id === x.id)) { data.history.push(x); hn++; } });
+      if (j.settings && typeof j.settings === "object") { const keep = data.settings.mig2; Object.assign(data.settings, j.settings); data.settings.mig2 = keep || j.settings.mig2; }
+      save(); toast(`Imported ${n} workout${n === 1 ? "" : "s"}, ${hn} history entr${hn === 1 ? "y" : "ies"} and your settings`); renderSettings(); }
     catch { toast("That file isn't a valid backup"); }
   };
 }
